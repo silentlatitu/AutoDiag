@@ -1,0 +1,169 @@
+﻿<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AutoDiag · 进程与服务</title>
+<link rel="stylesheet" href="assets/common.css">
+</head>
+<body>
+<div class="topbar">
+  <div class="brand"><span class="dot"></span>AutoDiag<span class="sub">管理大屏</span></div>
+  <nav class="nav">
+    <a href="/cc.html">指挥中心</a>
+    <a href="/cpu.html">处理器</a>
+    <a href="/memory.html">内存</a>
+    <a href="/disk.html">存储</a>
+    <a href="/network.html">网络</a>
+    <a href="/gpu.html">图形</a>
+    <a href="/process.html">进程</a>
+    <a href="/logs.html">日志</a>
+    <a href="/report/index.html">报告全文</a>
+    <a href="/tools.html">工具</a>
+  </nav>
+  <div class="topright">
+    <span id="hostName" class="hint"></span>
+    <span id="clock"></span>
+    <span id="liveTag" class="live-tag"><i></i>连接中</span>
+  </div>
+</div>
+
+<div class="page">
+  <div class="grid g4" style="margin-bottom:14px">
+    <div class="card">
+      <div class="metric">
+        <div class="label">进程总数</div>
+        <div class="value v-cyan" id="mCount">--</div>
+        <div class="foot">当前运行</div>
+      </div>
+    </div>
+    <div class="card">
+      <div class="metric">
+        <div class="label">关键进程在线</div>
+        <div class="value v-green" id="mCrit">--</div>
+        <div class="foot" id="fCrit">—</div>
+      </div>
+    </div>
+    <div class="card">
+      <div class="metric">
+        <div class="label">关键服务在线</div>
+        <div class="value v-purple" id="mSvc">--</div>
+        <div class="foot" id="fSvc">—</div>
+      </div>
+    </div>
+    <div class="card">
+      <div class="metric">
+        <div class="label">异常项</div>
+        <div class="value v-red" id="mBad">--</div>
+        <div class="foot">关键项未达标</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="grid g2" style="margin-bottom:14px">
+    <div class="card">
+      <h3>内存占用 TOP <span class="right">按工作集排序</span></h3>
+      <table>
+        <thead><tr><th class="num" style="width:40px">#</th><th>进程</th><th class="num" style="width:60px">PID</th><th class="num">内存</th></tr></thead>
+        <tbody id="tblMem"></tbody>
+      </table>
+    </div>
+
+    <div class="card">
+      <h3>CPU 时间 TOP <span class="right">累计 CPU 秒</span></h3>
+      <table>
+        <thead><tr><th class="num" style="width:40px">#</th><th>进程</th><th class="num" style="width:60px">PID</th><th class="num">CPU 时间</th></tr></thead>
+        <tbody id="tblCpu"></tbody>
+      </table>
+      <div class="hint" style="margin-top:8px">系统进程无权限读取 CPU 时间，会缺席</div>
+    </div>
+  </div>
+
+  <div class="grid g2">
+    <div class="card">
+      <h3>关键进程状态 <span class="right">✱ = 必须有</span></h3>
+      <div id="critProc" class="list"></div>
+    </div>
+    <div class="card">
+      <h3>关键服务状态</h3>
+      <div id="critSvc" class="list"></div>
+      <div class="hint" style="margin-top:10px">
+        想看完整服务/驱动/启动项，去「体检报告」页跑一次全量体检
+      </div>
+    </div>
+  </div>
+</div>
+
+<script src="assets/common.js"></script>
+<script>
+(function () {
+  DS.onUpdate(s => {
+    document.getElementById('hostName').textContent = s.host || '';
+    const top = s.top || {};
+    const crit = s.critical || {};
+
+    document.getElementById('mCount').textContent = top.total || 0;
+
+    const procs = crit.Processes || [];
+    const svcs = crit.Services || [];
+    const onP = procs.filter(p => p.Running).length;
+    const onS = svcs.filter(p => p.Running).length;
+    const badP = procs.filter(p => p.Critical && !p.Running).length;
+    const badS = svcs.filter(p => !p.Running).length;
+
+    document.getElementById('mCrit').textContent = onP + '/' + procs.length;
+    document.getElementById('fCrit').textContent = procs.length ? '覆盖率 ' + Math.round(onP / procs.length * 100) + '%' : '—';
+    document.getElementById('mSvc').textContent = onS + '/' + svcs.length;
+    document.getElementById('fSvc').textContent = svcs.length ? '覆盖率 ' + Math.round(onS / svcs.length * 100) + '%' : '—';
+    document.getElementById('mBad').textContent = (badP + badS);
+
+    // 内存 TOP
+    let rows = '';
+    (top.byMem || []).forEach((p, i) => {
+      rows += '<tr>' +
+        '<td class="num" style="color:var(--dim2)">' + (i + 1) + '</td>' +
+        '<td>' + DS.esc(p.Name) + '</td>' +
+        '<td class="num mono" style="color:var(--dim)">' + p.Pid + '</td>' +
+        '<td class="num" style="color:var(--purple)">' + DS.fmtNum(p.MemMb, 1) + ' MB</td>' +
+        '</tr>';
+    });
+    document.getElementById('tblMem').innerHTML = rows || '<tr><td colspan="4" class="empty">暂无</td></tr>';
+
+    // CPU TOP
+    let rows2 = '';
+    (top.byCpu || []).forEach((p, i) => {
+      rows2 += '<tr>' +
+        '<td class="num" style="color:var(--dim2)">' + (i + 1) + '</td>' +
+        '<td>' + DS.esc(p.Name) + '</td>' +
+        '<td class="num mono" style="color:var(--dim)">' + p.Pid + '</td>' +
+        '<td class="num" style="color:var(--cyan)">' + DS.fmtNum(p.CpuMin, 1) + ' 分</td>' +
+        '</tr>';
+    });
+    document.getElementById('tblCpu').innerHTML = rows2 || '<tr><td colspan="4" class="empty">暂无（需要权限）</td></tr>';
+
+    // 关键进程
+    let cp = '';
+    procs.forEach(p => {
+      const cls = p.Running ? 'on' : (p.Critical ? 'off' : 'idle');
+      cp += '<div class="row">' +
+        '<span class="st ' + cls + '"><i></i>' + DS.esc(p.Name) + (p.Critical ? ' ✱' : '') + '</span>' +
+        '<span class="name"></span>' +
+        '<span class="pill ' + (p.Running ? 'ok' : (p.Critical ? 'bad' : 'dim')) + '">' +
+        (p.Running ? '运行中' : '未运行') + '</span></div>';
+    });
+    document.getElementById('critProc').innerHTML = cp || '<div class="empty">无数据</div>';
+
+    // 关键服务
+    let cs = '';
+    svcs.forEach(p => {
+      cs += '<div class="row">' +
+        '<span class="st ' + (p.Running ? 'on' : 'off') + '"><i></i>' + DS.esc(p.Name) + '</span>' +
+        '<span class="name"></span>' +
+        '<span class="pill ' + (p.Running ? 'ok' : 'bad') + '">' + DS.esc(p.Status) + '</span></div>';
+    });
+    document.getElementById('critSvc').innerHTML = cs || '<div class="empty">无数据</div>';
+  });
+})();
+</script>
+</body>
+</html>

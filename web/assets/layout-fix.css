@@ -1,0 +1,84 @@
+/* ============================================================
+   AutoDiag 指挥中心 · 布局最终定义
+   放在最后加载, 只负责三栏定位, 不碰任何组件样式
+   ============================================================ */
+
+/* 舞台：占满视口，给任务栏留 40px */
+.stage.cc {
+  position: relative !important;
+  display: block !important;
+  height: calc(100vh - 68px - 34px - 16px) !important;
+  max-height: calc(100vh - 68px - 34px - 16px) !important;
+  padding: 8px !important;
+  box-sizing: border-box !important;
+  overflow: hidden !important;
+  margin: 0 !important;
+}
+
+/* 左栏 */
+.stage.cc > .col-left {
+  position: absolute !important;
+  left: 8px !important;
+  top: 8px !important;
+  bottom: 8px !important;
+  width: 288px !important;
+  right: auto !important;
+  display: flex !important;
+  flex-direction: column !important;
+  gap: 8px !important;
+  overflow: hidden !important;
+}
+
+/* 中栏 */
+.stage.cc > .col-center {
+  position: absolute !important;
+  left: 304px !important;
+  right: 366px !important;
+  top: 8px !important;
+  bottom: 8px !important;
+  width: auto !important;
+  display: flex !important;
+  flex-direction: column !important;
+  gap: 8px !important;
+  overflow: hidden !important;
+}
+
+/* 右栏（可下拉深度面板） */
+.stage.cc > .col-right {
+  position: absolute !important;
+  right: 8px !important;
+  top: 8px !important;
+  bottom: 8px !important;
+  width: 350px !important;
+  left: auto !important;
+  display: flex !important;
+  flex-direction: column !important;
+  gap: 8px !important;
+  overflow-y: auto !important;
+  overflow-x: hidden !important;
+  padding-right: 4px !important;
+}
+
+/* 右栏滚动条 */
+.stage.cc > .col-right::-webkit-scrollbar { width: 6px; }
+.stage.cc > .col-right::-webkit-scrollbar-track { background: rgba(22,48,74,.3); border-radius: 3px; }
+.stage.cc > .col-right::-webkit-scrollbar-thumb { background: #2a5c80; border-radius: 3px; }
+.stage.cc > .col-right::-webkit-scrollbar-thumb:hover { background: var(--cyan); }
+
+/* 右栏内卡片不压缩 */
+.stage.cc > .col-right > .pnl { flex: 0 0 auto !important; }
+
+/* 保证 body 不出现滚动条 */
+html, body {
+  overflow: hidden !important;
+  height: 100% !important;
+  margin: 0 !important;
+}
+
+/* 顶栏导航：子页面多时防止挤压 */
+.hdr .nav { flex: 1 1 auto; min-width: 0; }
+.hdr .nav a { padding: 8px 12px; font-size: 12.5px; }
+.hdr .hdr-right { flex: 0 0 auto; gap: 10px; }
+.hdr .logo { flex: 0 0 auto; }
+.hdr .logo div { font-size: 17px; }
+.hdr .logo small { font-size: 9px; letter-spacing: 2px; }

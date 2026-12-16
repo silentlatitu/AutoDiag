@@ -1,0 +1,10 @@
+# 运行数据 / 日志 / 快照 —— 含本机隐私信息，不入库
+logs/
+state/
+temp/
+tools/
+
+# 杂项
+*.log
+Thumbs.db
+desktop.ini

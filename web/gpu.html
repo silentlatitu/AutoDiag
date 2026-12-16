@@ -1,0 +1,196 @@
+﻿<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AutoDiag · 显卡 / 温度</title>
+<link rel="stylesheet" href="assets/common.css">
+</head>
+<body>
+<div class="topbar">
+  <div class="brand"><span class="dot"></span>AutoDiag<span class="sub">管理大屏</span></div>
+  <nav class="nav">
+    <a href="/cc.html">指挥中心</a>
+    <a href="/cpu.html">处理器</a>
+    <a href="/memory.html">内存</a>
+    <a href="/disk.html">存储</a>
+    <a href="/network.html">网络</a>
+    <a href="/gpu.html">图形</a>
+    <a href="/process.html">进程</a>
+    <a href="/logs.html">日志</a>
+    <a href="/report/index.html">报告全文</a>
+    <a href="/tools.html">工具</a>
+  </nav>
+  <div class="topright">
+    <span id="hostName" class="hint"></span>
+    <span id="clock"></span>
+    <span id="liveTag" class="live-tag"><i></i>连接中</span>
+  </div>
+</div>
+
+<div class="page">
+  <div class="grid g4" style="margin-bottom:14px">
+    <div class="card">
+      <div class="metric">
+        <div class="label">GPU 温度</div>
+        <div class="value v-orange" id="mTemp">--<small>°C</small></div>
+        <div class="foot" id="fTemp">—</div>
+      </div>
+      <div class="bar" id="bTemp" style="margin-top:10px"><i style="width:0%"></i></div>
+    </div>
+    <div class="card">
+      <div class="metric">
+        <div class="label">GPU 负载</div>
+        <div class="value v-cyan" id="mUtil">--<small>%</small></div>
+        <div class="foot">3D / 计算</div>
+      </div>
+      <div class="bar" id="bUtil" style="margin-top:10px"><i style="width:0%"></i></div>
+    </div>
+    <div class="card">
+      <div class="metric">
+        <div class="label">显存占用</div>
+        <div class="value v-purple" id="mMem">--<small>%</small></div>
+        <div class="foot" id="fMem">— / — MiB</div>
+      </div>
+      <div class="bar" id="bMem" style="margin-top:10px"><i style="width:0%"></i></div>
+    </div>
+    <div class="card">
+      <div class="metric">
+        <div class="label">功耗</div>
+        <div class="value v-green" id="mPwr">--<small>W</small></div>
+        <div class="foot" id="fPwr">上限 — W</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="card" style="margin-bottom:14px">
+    <h3>GPU 温度曲线 <span class="right">°C</span></h3>
+    <canvas class="chart tall" id="chartGpu"></canvas>
+  </div>
+
+  <div class="grid g2">
+    <div class="card">
+      <h3>显卡信息</h3>
+      <div class="kv"><span class="k">型号</span><span class="v" id="gName">—</span></div>
+      <div class="kv"><span class="k">核心频率</span><span class="v" id="gClock">—</span></div>
+      <div class="kv"><span class="k">风扇转速</span><span class="v" id="gFan">—</span></div>
+      <div class="kv"><span class="k">数据源</span><span class="v" id="gSrc">—</span></div>
+      <div id="gHint" class="note" style="margin-top:12px"></div>
+    </div>
+
+    <div class="card">
+      <h3>全部温度传感器</h3>
+      <div id="tempAll" class="list"></div>
+    </div>
+  </div>
+
+  <div class="card" style="margin-top:14px">
+    <h3>温度阈值参考</h3>
+    <div class="grid g4" style="gap:10px">
+      <div style="padding:10px;border-radius:8px;background:rgba(52,211,153,.08);border:1px solid rgba(52,211,153,.25)">
+        <div style="color:var(--green);font-weight:700;font-size:13px">&lt; 55 °C</div>
+        <div class="hint">凉快，正常待机</div>
+      </div>
+      <div style="padding:10px;border-radius:8px;background:rgba(251,191,36,.08);border:1px solid rgba(251,191,36,.25)">
+        <div style="color:var(--yellow);font-weight:700;font-size:13px">55 – 70 °C</div>
+        <div class="hint">正常工作温度</div>
+      </div>
+      <div style="padding:10px;border-radius:8px;background:rgba(251,146,60,.08);border:1px solid rgba(251,146,60,.25)">
+        <div style="color:var(--orange);font-weight:700;font-size:13px">70 – 85 °C</div>
+        <div class="hint">高负载，注意散热</div>
+      </div>
+      <div style="padding:10px;border-radius:8px;background:rgba(248,113,113,.08);border:1px solid rgba(248,113,113,.25)">
+        <div style="color:var(--red);font-weight:700;font-size:13px">&gt; 85 °C</div>
+        <div class="hint">偏高，检查风道/硅脂</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script src="assets/common.js"></script>
+<script>
+(function () {
+  DS.onUpdate(s => {
+    document.getElementById('hostName').textContent = s.host || '';
+    const g = s.gpu || {};
+    const has = !!g.Available;
+
+    // 温度
+    const t = has ? Number(g.Temp) : NaN;
+    const te = document.getElementById('mTemp');
+    if (!isNaN(t)) {
+      te.innerHTML = t + '<small>°C</small>';
+      te.className = 'value ' + (t > 85 ? 'v-red' : t > 70 ? 'v-orange' : t > 55 ? 'v-yellow' : 'v-green');
+      document.getElementById('fTemp').textContent = t > 85 ? '过热警告' : t > 70 ? '较热' : '正常';
+      const bt = document.getElementById('bTemp');
+      bt.querySelector('i').style.width = Math.min(100, t) + '%';
+      bt.className = 'bar ' + (t > 85 ? 'bad' : t > 70 ? 'warn' : '');
+    } else {
+      te.innerHTML = '--<small>°C</small>';
+      te.className = 'value';
+      document.getElementById('fTemp').textContent = has ? '读不到' : '无 nvidia-smi';
+    }
+
+    // 负载
+    const u = has ? Number(g.Util) : NaN;
+    const ue = document.getElementById('mUtil');
+    if (!isNaN(u)) {
+      ue.innerHTML = u + '<small>%</small>';
+      document.getElementById('bUtil').querySelector('i').style.width = u + '%';
+    } else { ue.innerHTML = '--<small>%</small>'; }
+
+    // 显存
+    const mu = Number(g.MemUsedMb), mt = Number(g.MemTotalMb);
+    if (mu > 0 && mt > 0) {
+      const mp = (mu / mt) * 100;
+      document.getElementById('mMem').innerHTML = mp.toFixed(0) + '<small>%</small>';
+      document.getElementById('fMem').textContent = mu + ' / ' + mt + ' MiB';
+      document.getElementById('bMem').querySelector('i').style.width = mp + '%';
+    } else {
+      document.getElementById('mMem').innerHTML = '--<small>%</small>';
+      document.getElementById('fMem').textContent = '—';
+    }
+
+    // 功耗
+    const pw = parseFloat(g.PowerW);
+    const pl = parseFloat(g.PowerLimit);
+    if (!isNaN(pw)) {
+      document.getElementById('mPwr').innerHTML = pw.toFixed(0) + '<small>W</small>';
+      document.getElementById('fPwr').textContent = '上限 ' + (isNaN(pl) ? '—' : pl.toFixed(0)) + ' W';
+    } else {
+      document.getElementById('mPwr').innerHTML = '--<small>W</small>';
+      document.getElementById('fPwr').textContent = '—';
+    }
+
+    document.getElementById('gName').textContent = g.Name || '未检测到';
+    document.getElementById('gClock').textContent = g.CoreClock ? g.CoreClock + ' MHz' : '—';
+    document.getElementById('gFan').textContent = g.Fan && g.Fan !== '[N/A]' ? g.Fan + ' %' : '—';
+    document.getElementById('gSrc').textContent = has ? 'nvidia-smi' : 'WMI（降级）';
+
+    document.getElementById('gHint').innerHTML = has
+      ? '数据来自 <code>nvidia-smi</code>，每 5 秒更新一次。'
+      : '没找到 nvidia-smi，只能显示型号。装 NVIDIA 驱动后 nvidia-smi 会自动出现在 <code>C:\\Program Files\\NVIDIA Corporation\\NVSMI\\</code>。';
+
+    // 温度曲线
+    const h = s.history || {};
+    DS.drawLine(document.getElementById('chartGpu'), [{ data: (h.gpuT || []).map(Number), color: 'orange' }], { max: 100, unit: '°' });
+
+    // 全部温度
+    const temps = s.temp || [];
+    let html = '';
+    temps.forEach(x => {
+      const v = Number(x.Value) || 0;
+      const col = v > 85 ? 'red' : v > 70 ? 'orange' : v > 55 ? 'yellow' : 'green';
+      html += '<div class="row">' +
+        '<span class="name" title="' + DS.esc(x.Name) + '">' + DS.esc(x.Name) + '</span>' +
+        '<span class="mini"><i style="width:' + Math.min(100, v) + '%;background:' + DS.hexA(col, 1) + '"></i></span>' +
+        '<span class="val" style="width:66px;text-align:right;color:' + DS.hexA(col, 1) + '">' + v.toFixed(1) + ' °C</span>' +
+        '</div>';
+    });
+    document.getElementById('tempAll').innerHTML = html ||
+      '<div class="empty">没有可读的温度传感器<br><span class="hint">笔记本 ACPI 常读不到，装 LibreHardwareMonitor 并开启 WMI 后这里会出现</span></div>';
+  });
+})();
+</script>
+</body>
+</html>

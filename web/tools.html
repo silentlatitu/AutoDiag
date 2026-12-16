@@ -1,0 +1,138 @@
+﻿<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AutoDiag · 工具</title>
+<link rel="stylesheet" href="assets/common.css">
+</head>
+<body>
+<div class="topbar">
+  <div class="brand"><span class="dot"></span>AutoDiag<span class="sub">管理大屏</span></div>
+  <nav class="nav">
+    <a href="/cc.html">指挥中心</a>
+    <a href="/cpu.html">处理器</a>
+    <a href="/memory.html">内存</a>
+    <a href="/disk.html">存储</a>
+    <a href="/network.html">网络</a>
+    <a href="/gpu.html">图形</a>
+    <a href="/process.html">进程</a>
+    <a href="/logs.html">日志</a>
+    <a href="/report/index.html">报告全文</a>
+    <a href="/tools.html">工具</a>
+  </nav>
+  <div class="topright">
+    <span id="hostName" class="hint"></span>
+    <span id="clock"></span>
+    <span id="liveTag" class="live-tag"><i></i>连接中</span>
+  </div>
+</div>
+
+<div class="page">
+
+  <div class="card" style="margin-bottom:14px">
+    <h3>快捷操作</h3>
+    <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:4px">
+      <button class="btn primary" onclick="DS.action('runfull', this)">全量体检（2-4 分钟）</button>
+      <button class="btn" onclick="DS.action('runlight', this)">轻量体检（40-90 秒）</button>
+      <button class="btn" onclick="DS.action('openreport', this)">打开最新 HTML 报告</button>
+      <button class="btn" onclick="DS.action('opendesktop', this)">打开报告文件夹</button>
+      <button class="btn danger" onclick="DS.action('clearhistory', this)">清空曲线历史</button>
+    </div>
+    <div class="hint" style="margin-top:12px">
+      体检会在后台最小化窗口运行，跑完桌面会出现新的报告文件夹；大屏「体检报告」页会自动刷新。
+    </div>
+  </div>
+
+  <div class="grid g2" style="margin-bottom:14px">
+    <div class="card">
+      <h3>采集器状态</h3>
+      <div class="kv"><span class="k">健康检查</span><span class="v" id="tPing">—</span></div>
+      <div class="kv"><span class="k">最近采集耗时</span><span class="v" id="tCost">—</span></div>
+      <div class="kv"><span class="k">曲线点数</span><span class="v" id="tPts">—</span></div>
+      <div class="kv"><span class="k">快照体积</span><span class="v" id="tSize">—</span></div>
+      <div class="kv"><span class="k">刷新间隔</span><span class="v">1500 ms（前端） / 2000 ms（采集）</span></div>
+      <div style="margin-top:12px;display:flex;gap:10px">
+        <button class="btn" onclick="ping()">测试连通</button>
+        <button class="btn" onclick="loadSnapRaw()">查看原始 JSON</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <h3>服务地址</h3>
+      <div class="kv"><span class="k">大屏首页</span><span class="v"><a href="/index.html" id="tUrl">/index.html</a></span></div>
+      <div class="kv"><span class="k">快照接口</span><span class="v"><a href="/api/snapshot" target="_blank">/api/snapshot</a></span></div>
+      <div class="kv"><span class="k">报告接口</span><span class="v"><a href="/api/report" target="_blank">/api/report</a></span></div>
+      <div class="kv"><span class="k">健康检查</span><span class="v"><a href="/api/ping" target="_blank">/api/ping</a></span></div>
+      <div class="hint" style="margin-top:12px">
+        局域网想看？用 <code>powershell -File src\dashboard_server.ps1 -Bind 0.0.0.0 -Port 8787</code> 启动，
+        然后用本机 IP 访问。注意这会暴露系统信息给局域网，且 HttpListener 绑定 0.0.0.0 需要管理员权限。
+      </div>
+    </div>
+  </div>
+
+  <div class="card" style="margin-bottom:14px">
+    <h3>开机自启</h3>
+    <div class="note">
+      大屏本身不会自动开机启动（避免常驻占资源）。想让它随开机跑：<br>
+      1. 右键 <code>AutoDiag-Task.bat</code> → 以管理员身份运行<br>
+      2. 按提示安装任务<br>
+      3. 若要大屏也自启，可在「任务计划程序」里为
+      <code>AutoDiag-Dashboard.vbs</code> 单独建一个登录时触发的任务
+    </div>
+  </div>
+
+  <div class="card">
+    <h3>原始快照 <span class="right" id="rawLen"></span></h3>
+    <pre id="rawJson" style="max-height:420px;overflow:auto;font-size:11.5px;line-height:1.6;color:var(--dim);background:#0b1018;padding:12px;border-radius:8px;border:1px solid var(--line)">点「查看原始 JSON」加载</pre>
+  </div>
+
+</div>
+
+<script src="assets/common.js"></script>
+<script>
+function ping() {
+  const t0 = Date.now();
+  fetch('/api/ping', { cache: 'no-store' })
+    .then(r => r.json())
+    .then(j => {
+      const ms = Date.now() - t0;
+      document.getElementById('tPing').textContent = '正常 · 往返 ' + ms + ' ms';
+      document.getElementById('tPing').style.color = 'var(--green)';
+      document.getElementById('tCost').textContent = j.collectMs + ' ms';
+      DS.toast('采集器正常，采集耗时 ' + j.collectMs + ' ms');
+    })
+    .catch(e => {
+      document.getElementById('tPing').textContent = '失败：' + e;
+      document.getElementById('tPing').style.color = 'var(--red)';
+      DS.toast('采集器无响应', true);
+    });
+}
+
+function loadSnapRaw() {
+  fetch('/api/snapshot', { cache: 'no-store' })
+    .then(r => r.text())
+    .then(txt => {
+      let pretty = txt;
+      try { pretty = JSON.stringify(JSON.parse(txt), null, 2); } catch (e) {}
+      document.getElementById('rawJson').textContent = pretty;
+      document.getElementById('rawLen').textContent = (txt.length / 1024).toFixed(1) + ' KB';
+      document.getElementById('tSize').textContent = (txt.length / 1024).toFixed(1) + ' KB';
+    })
+    .catch(e => { document.getElementById('rawJson').textContent = '读取失败: ' + e; });
+}
+
+DS.onUpdate(s => {
+  document.getElementById('hostName').textContent = s.host || '';
+  document.getElementById('tCost').textContent = (s.collectMs || 0) + ' ms';
+  const h = s.history || {};
+  document.getElementById('tPts').textContent = (h.cpu || []).length + ' 点（约 ' + Math.round((h.cpu || []).length * 2 / 60) + ' 分钟）';
+  const url = location.origin + '/index.html';
+  document.getElementById('tUrl').textContent = url;
+  document.getElementById('tUrl').href = '/index.html';
+});
+
+ping();
+</script>
+</body>
+</html>

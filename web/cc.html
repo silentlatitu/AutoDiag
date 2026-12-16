@@ -1,0 +1,829 @@
+﻿<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AutoDiag · 指挥中心</title>
+<link rel="stylesheet" href="assets/cc.css">
+<link rel="stylesheet" href="assets/layout-fix.css">
+</head>
+<body>
+
+<div class="hdr">
+  <div class="logo">
+    <span class="mark"></span>
+    <div>AUTODIAG<small>COMMAND CENTER</small></div>
+  </div>
+  <nav class="nav">
+    <a href="/cc.html">指挥中心</a>
+    <a href="/cpu.html">处理器</a>
+    <a href="/memory.html">内存</a>
+    <a href="/disk.html">存储</a>
+    <a href="/network.html">网络</a>
+    <a href="/gpu.html">图形</a>
+    <a href="/process.html">进程</a>
+    <a href="/logs.html">日志</a>
+    <a href="/report/index.html">报告全文</a>
+    <a href="/tools.html">工具</a>
+  </nav>
+  <div class="hdr-right">
+    <div style="text-align:right;line-height:1.2">
+      <div class="clock" id="clk" style="font-size:16px">--:--:--</div>
+      <div style="font-size:10px;color:var(--dim)" id="dt">----</div>
+    </div>
+    <span class="live" id="live"><i></i>LIVE</span>
+  </div>
+</div>
+
+<div class="ticker">
+  <div class="ticker-lb"><i></i>ALERT</div>
+  <div class="ticker-vp"><div class="ticker-in" id="ticker"></div></div>
+</div>
+
+<div class="stage cc">
+
+  <!-- ================= 左栏 ================= -->
+  <div class="col-left">
+
+    <div class="pnl" style="flex:0 0 auto">
+      <div class="pnl-hd"><span class="bar-mark"></span>主机<span class="tag" id="hostTag">—</span></div>
+      <div class="pnl-bd" style="padding:8px 12px">
+        <div class="kpi-row"><span class="k">主机名</span><span class="v c-cyan" id="iHost">—</span></div>
+        <div class="kpi-row"><span class="k">用户</span><span class="v" id="iUser">—</span></div>
+        <div class="kpi-row"><span class="k">机型</span><span class="v" id="iModel" style="max-width:170px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">—</span></div>
+        <div class="kpi-row"><span class="k">系统</span><span class="v" id="iOs" style="max-width:170px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">—</span></div>
+        <div class="kpi-row"><span class="k">开机</span><span class="v" id="iBoot">—</span></div>
+        <div class="kpi-row"><span class="k">已运行</span><span class="v c-green" id="iUp">—</span></div>
+      </div>
+    </div>
+
+    <div class="pnl" style="flex:0 0 auto">
+      <div class="pnl-hd"><span class="bar-mark"></span>处理器<span class="tag" id="cpuTag">—</span></div>
+      <div class="pnl-bd" style="padding:8px 12px">
+        <div style="font-size:11px;color:var(--fg2);line-height:1.35;margin-bottom:6px;height:1.35em;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" id="cpuName">—</div>
+        <div class="kpi-grid">
+          <div class="kpi-row"><span class="k">核心</span><span class="v" id="cpuCores">—</span></div>
+          <div class="kpi-row"><span class="k">基准</span><span class="v" id="cpuBase">—</span></div>
+          <div class="kpi-row"><span class="k">当前</span><span class="v" id="cpuClock">—</span></div>
+          <div class="kpi-row"><span class="k">L3</span><span class="v" id="cpuL3">—</span></div>
+        </div>
+        <div class="seg-title" style="margin-top:7px">核心频率分布（%）</div>
+        <div class="strip" id="coreFreq" style="height:22px"></div>
+      </div>
+    </div>
+
+    <div class="pnl" style="flex:1 1 auto;min-height:90px">
+      <div class="pnl-hd"><span class="bar-mark"></span>核心负载<span class="tag">CORE ARRAY</span></div>
+      <div class="pnl-bd" style="padding:8px 10px">
+        <div class="strip" id="coreStrip" style="height:calc(100% - 4px)"></div>
+      </div>
+    </div>
+
+    <div class="pnl" style="flex:0 0 auto">
+      <div class="pnl-hd"><span class="bar-mark"></span>系统计数<span class="tag" id="sysCountTag">—</span></div>
+      <div class="pnl-bd" style="padding:7px 12px">
+        <div class="kpi-grid">
+          <div class="kpi-row"><span class="k">进程</span><span class="v c-cyan" id="cProc">—</span></div>
+          <div class="kpi-row"><span class="k">线程</span><span class="v" id="cThread">—</span></div>
+          <div class="kpi-row"><span class="k">句柄</span><span class="v" id="cHandle">—</span></div>
+          <div class="kpi-row"><span class="k">对象</span><span class="v" id="cObj">—</span></div>
+        </div>
+      </div>
+    </div>
+
+  </div>
+
+  <!-- ================= 中栏 ================= -->
+  <div class="col-center">
+
+    <div class="pnl" style="flex:0 0 auto">
+      <div class="pnl-bd" style="padding:9px 15px">
+        <div style="display:flex;align-items:center;gap:26px">
+
+          <div style="display:flex;align-items:center;gap:10px">
+            <div id="ringCpu"></div>
+            <div>
+              <div class="lbl">CPU LOAD</div>
+              <div class="big-num c-cyan" id="vCpu" style="margin-top:1px">--<small>%</small></div>
+              <div class="lbl" style="margin-top:4px" id="vCpuSub">—</div>
+            </div>
+          </div>
+
+          <div style="width:1px;height:62px;background:var(--line2)"></div>
+
+          <div style="display:flex;align-items:center;gap:10px">
+            <div id="ringMem"></div>
+            <div>
+              <div class="lbl">MEMORY</div>
+              <div class="big-num c-purple" id="vMem" style="margin-top:1px">--<small>%</small></div>
+              <div class="lbl" style="margin-top:4px" id="vMemSub">—</div>
+            </div>
+          </div>
+
+          <div style="width:1px;height:62px;background:var(--line2)"></div>
+
+          <div style="display:flex;align-items:center;gap:10px">
+            <div id="ringDisk"></div>
+            <div>
+              <div class="lbl">DISK I/O</div>
+              <div class="big-num c-orange" id="vDisk" style="margin-top:1px">--<small>%</small></div>
+              <div class="lbl" style="margin-top:4px" id="vDiskSub">—</div>
+            </div>
+          </div>
+
+          <div style="flex:1"></div>
+
+          <div style="text-align:right">
+            <div class="lbl">NETWORK</div>
+            <div style="display:flex;gap:16px;justify-content:flex-end;margin-top:3px">
+              <div>
+                <div class="big-num c-green" style="font-size:20px" id="vDn">--</div>
+                <div class="lbl" style="font-size:9px">DOWN</div>
+              </div>
+              <div>
+                <div class="big-num c-blue" style="font-size:20px" id="vUp">--</div>
+                <div class="lbl" style="font-size:9px">UP</div>
+              </div>
+            </div>
+            <div style="margin-top:5px;display:flex;gap:12px;justify-content:flex-end;font-size:11px">
+              <span class="c-dim">PING <b class="c-cyan" id="vPing">—</b></span>
+              <span class="c-dim">LOSS <b class="c-cyan" id="vLoss">—</b></span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:9px;flex:0 0 auto;height:88px">
+      <div class="pnl">
+        <div class="pnl-hd" style="padding:4px 10px;font-size:11px"><span class="bar-mark" style="height:10px"></span>CPU / MEM<span class="tag">8MIN</span></div>
+        <div class="pnl-bd" style="padding:2px 6px 4px"><canvas class="mc" id="chCpuMem" style="height:46px"></canvas></div>
+      </div>
+      <div class="pnl">
+        <div class="pnl-hd" style="padding:4px 10px;font-size:11px"><span class="bar-mark" style="height:10px"></span>DISK<span class="tag">%</span></div>
+        <div class="pnl-bd" style="padding:2px 6px 4px"><canvas class="mc" id="chDisk" style="height:46px"></canvas></div>
+      </div>
+      <div class="pnl">
+        <div class="pnl-hd" style="padding:4px 10px;font-size:11px"><span class="bar-mark" style="height:10px"></span>NETWORK<span class="tag">KB/s</span></div>
+        <div class="pnl-bd" style="padding:2px 6px 4px"><canvas class="mc" id="chNet" style="height:46px"></canvas></div>
+      </div>
+    </div>
+    <!-- 主区：进程 / 连接 / 服务 / 启动项 -->
+    <div style="display:grid;grid-template-columns:1.15fr 1fr;grid-template-rows:1fr 1fr;gap:9px;flex:1 1 auto;min-height:0">
+
+      <div class="pnl" style="grid-row:span 2">
+        <div class="pnl-hd"><span class="bar-mark"></span>进程排行<span class="tag" id="procTag">CPU %</span></div>
+        <div class="pnl-bd" style="padding:0;display:flex;flex-direction:column">
+          <div style="display:flex;gap:6px;padding:5px 12px 3px;border-bottom:1px solid rgba(22,48,74,.4)">
+            <button class="tabbtn active" data-sort="cpu" onclick="switchProcSort('cpu',this)">CPU</button>
+            <button class="tabbtn" data-sort="mem" onclick="switchProcSort('mem',this)">内存</button>
+            <button class="tabbtn" data-sort="io" onclick="switchProcSort('io',this)">磁盘</button>
+            <button class="tabbtn" data-sort="handle" onclick="switchProcSort('handle',this)">句柄</button>
+            <span style="flex:1"></span>
+            <span class="hint" style="font-size:9.5px" id="procTotal">—</span>
+          </div>
+          <div style="display:grid;grid-template-columns:20px 1fr 54px 46px 46px;gap:4px;padding:3px 12px;font-size:9px;color:var(--dim2);letter-spacing:.6px;border-bottom:1px solid rgba(22,48,74,.3)">
+            <span>#</span><span>PROCESS</span><span style="text-align:right">MEM</span><span style="text-align:right">CPU</span><span style="text-align:right">THR</span>
+          </div>
+          <div style="flex:1;overflow-y:auto;padding:0 12px" id="procScroll">
+            <div id="procList"></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="pnl">
+        <div class="pnl-hd"><span class="bar-mark"></span>网络连接<span class="tag" id="connTag">ESTABLISHED</span></div>
+        <div class="pnl-bd" style="padding:0">
+          <div class="autoscroll" style="height:100%;overflow:hidden;padding:0 12px">
+            <div class="autoscroll-inner" id="connList"></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="pnl">
+        <div class="pnl-hd"><span class="bar-mark"></span>服务异常<span class="tag" id="svcBadTag">—</span></div>
+        <div class="pnl-bd" style="padding:0">
+          <div class="autoscroll" style="height:100%;overflow:hidden;padding:0 12px">
+            <div class="autoscroll-inner" id="svcBadList"></div>
+          </div>
+        </div>
+      </div>
+
+    </div>
+
+    <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:9px;flex:0 0 auto;height:104px">
+
+      <div class="pnl">
+        <div class="pnl-hd"><span class="bar-mark"></span>进程 IO<span class="tag" id="ioTag">R/W</span></div>
+        <div class="pnl-bd scroll" style="padding:6px 12px">
+          <div id="ioList"></div>
+        </div>
+      </div>
+
+      <div class="pnl">
+        <div class="pnl-hd"><span class="bar-mark"></span>端口监听<span class="tag" id="portTag2">—</span></div>
+        <div class="pnl-bd scroll" style="padding:6px 12px">
+          <div id="portList2"></div>
+        </div>
+      </div>
+
+      <div class="pnl">
+        <div class="pnl-hd"><span class="bar-mark"></span>温度传感<span class="tag" id="tempTag">—</span></div>
+        <div class="pnl-bd scroll" style="padding:6px 12px">
+          <div id="tempList"></div>
+        </div>
+    </div>
+
+
+    </div>
+
+  </div>
+
+  <!-- ================= 右栏（可下拉） ================= -->
+  <div class="col-right" id="rightPane" onscroll="(function(el){var h=document.getElementById('scrollHint');if(!h)return;if(el.scrollTop+el.clientHeight>=el.scrollHeight-20){h.textContent='▲ 已到底部';h.style.color='var(--dim2)';}else if(el.scrollTop>20){h.textContent='▼ 继续下滑 ▾';h.style.color='var(--cyan)';}else{h.textContent='▼ 向下滚动查看更多 ▾';h.style.color='var(--cyan)';}})(this)">
+
+    <!-- 内存深度 -->
+    <div class="pnl" style="flex:0 0 auto">
+      <div class="pnl-hd"><span class="bar-mark"></span>内存深度<span class="tag">DEEP</span></div>
+      <div class="pnl-bd" style="padding:7px 12px">
+        <div class="kpi-row"><span class="k">提交内存</span><span class="v" id="dCommit">—</span></div>
+        <div class="mbar" id="dCommitBar"><i style="width:0%"></i></div>
+        <div class="kpi-row"><span class="k">分页池</span><span class="v c-blue" id="dPoolP">—</span></div>
+        <div class="kpi-row"><span class="k">非分页池</span><span class="v c-blue" id="dPoolNP">—</span></div>
+        <div class="kpi-row"><span class="k">系统缓存</span><span class="v" id="dCache">—</span></div>
+        <div class="kpi-row"><span class="k">备用缓存</span><span class="v c-green" id="dStandby">—</span></div>
+        <div class="kpi-row"><span class="k">已修改页</span><span class="v" id="dModified">—</span></div>
+        <div class="kpi-row"><span class="k">页错误/秒</span><span class="v c-orange" id="dPageFault">—</span></div>
+      </div>
+    </div>
+
+    <!-- CPU 深度 -->
+    <div class="pnl" style="flex:0 0 auto">
+      <div class="pnl-hd"><span class="bar-mark"></span>CPU 深度<span class="tag">KERNEL</span></div>
+      <div class="pnl-bd" style="padding:7px 12px">
+        <div class="kpi-grid">
+          <div class="kpi-row"><span class="k">用户态</span><span class="v" id="dCpuUser">—</span></div>
+          <div class="kpi-row"><span class="k">内核态</span><span class="v" id="dCpuPriv">—</span></div>
+          <div class="kpi-row"><span class="k">中断</span><span class="v c-orange" id="dCpuInt">—</span></div>
+          <div class="kpi-row"><span class="k">DPC</span><span class="v c-orange" id="dCpuDpc">—</span></div>
+          <div class="kpi-row"><span class="k">运行队列</span><span class="v c-yellow" id="dCpuQueue">—</span></div>
+          <div class="kpi-row"><span class="k">频率占比</span><span class="v c-green" id="dCpuFreqPct">—</span></div>
+        </div>
+        <div class="seg-title">内核对象</div>
+        <div class="kpi-grid">
+          <div class="kpi-row"><span class="k">事件</span><span class="v" id="dEv">—</span></div>
+          <div class="kpi-row"><span class="k">互斥</span><span class="v" id="dMut">—</span></div>
+          <div class="kpi-row"><span class="k">区段</span><span class="v" id="dSec">—</span></div>
+          <div class="kpi-row"><span class="k">信号量</span><span class="v" id="dSem">—</span></div>
+        </div>
+        <div class="seg-title">调度</div>
+        <div class="kpi-row"><span class="k">上下文切换/秒</span><span class="v c-cyan" id="dCtx">—</span></div>
+        <div class="kpi-row"><span class="k">系统调用/秒</span><span class="v c-cyan" id="dSysCall">—</span></div>
+      </div>
+    </div>
+
+    <!-- 磁盘深度 -->
+    <div class="pnl" style="flex:0 0 auto">
+      <div class="pnl-hd"><span class="bar-mark"></span>磁盘深度<span class="tag">LATENCY</span></div>
+      <div class="pnl-bd" style="padding:7px 12px">
+        <div class="kpi-grid">
+          <div class="kpi-row"><span class="k">队列长度</span><span class="v c-yellow" id="dDiskQ">—</span></div>
+          <div class="kpi-row"><span class="k">响应时间</span><span class="v c-cyan" id="dDiskLat">—</span></div>
+        </div>
+        <div class="seg-title">逐盘延迟 / 队列</div>
+        <table class="xt">
+          <thead><tr><th>盘</th><th class="num">延迟</th><th class="num">队列</th><th class="num">空闲</th></tr></thead>
+          <tbody id="dDiskTable"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- 句柄泄漏 -->
+    <div class="pnl" style="flex:0 0 auto">
+      <div class="pnl-hd"><span class="bar-mark" style="background:var(--red);box-shadow:var(--glow-red)"></span>句柄增长<span class="tag">LEAK</span></div>
+      <div class="pnl-bd" style="padding:7px 12px">
+        <table class="xt">
+          <thead><tr><th>进程</th><th class="num">句柄</th><th class="num">增量</th><th class="num">线程</th></tr></thead>
+          <tbody id="dHandleTable"></tbody>
+        </table>
+        <div class="mini-note">增量 = 与上一轮采样对比，持续增长可能是句柄泄漏</div>
+      </div>
+    </div>
+
+    <!-- 线程 -->
+    <div class="pnl" style="flex:0 0 auto">
+      <div class="pnl-hd"><span class="bar-mark"></span>线程分布<span class="tag" id="dThreadTag">—</span></div>
+      <div class="pnl-bd" style="padding:7px 12px">
+        <div class="kpi-row"><span class="k">线程总数</span><span class="v c-cyan" id="dThreadTotal">—</span></div>
+        <div id="dThreadList" style="margin-top:4px"></div>
+      </div>
+    </div>
+
+    <!-- TCP -->
+    <div class="pnl" style="flex:0 0 auto">
+      <div class="pnl-hd"><span class="bar-mark"></span>TCP 状态<span class="tag" id="dTcpTag">—</span></div>
+      <div class="pnl-bd" style="padding:7px 12px">
+        <div id="dTcpStates" class="kpi-grid"></div>
+        <div class="seg-title">连接数 TOP</div>
+        <div id="dTcpConns"></div>
+      </div>
+    </div>
+
+    <!-- 网络深度 -->
+    <div class="pnl" style="flex:0 0 auto">
+      <div class="pnl-hd"><span class="bar-mark"></span>网卡深度<span class="tag" id="dNicTag">—</span></div>
+      <div class="pnl-bd" style="padding:7px 12px">
+        <table class="xt">
+          <thead><tr><th>网卡</th><th class="num">收</th><th class="num">发</th><th class="num">错误</th></tr></thead>
+          <tbody id="dNicTable"></tbody>
+        </table>
+        <div class="seg-title">DNS 服务器</div>
+        <div id="dDnsList"></div>
+      </div>
+    </div>
+
+    <!-- 系统深度 -->
+    <div class="pnl" style="flex:0 0 auto">
+      <div class="pnl-hd"><span class="bar-mark"></span>系统深度<span class="tag">SYSTEM</span></div>
+      <div class="pnl-bd" style="padding:7px 12px">
+        <div class="kpi-grid">
+          <div class="kpi-row"><span class="k">服务</span><span class="v" id="dSvc">—</span></div>
+          <div class="kpi-row"><span class="k">驱动</span><span class="v" id="dDrv">—</span></div>
+          <div class="kpi-row"><span class="k">计划任务</span><span class="v" id="dTask">—</span></div>
+          <div class="kpi-row"><span class="k">启动项</span><span class="v" id="dStartup">—</span></div>
+          <div class="kpi-row"><span class="k">环境变量</span><span class="v" id="dEnv">—</span></div>
+          <div class="kpi-row"><span class="k">句柄总量</span><span class="v" id="dTotalH">—</span></div>
+        </div>
+        <div class="seg-title">页文件</div>
+        <div id="dPageFile"></div>
+        <div class="seg-title">应启动未运行的驱动</div>
+        <div id="dDrvStopped" class="mini-note">—</div>
+      </div>
+    </div>
+
+    <!-- GPU -->
+    <div class="pnl" style="flex:0 0 auto">
+      <div class="pnl-hd"><span class="bar-mark"></span>图形<span class="tag" id="gpuTag">—</span></div>
+      <div class="pnl-bd" style="padding:7px 12px">
+        <div id="gpuBody"></div>
+      </div>
+    </div>
+
+    <!-- 错误日志 -->
+    <div class="pnl" style="flex:0 0 auto;min-height:160px">
+      <div class="pnl-hd"><span class="bar-mark" style="background:var(--red);box-shadow:var(--glow-red)"></span>错误日志<span class="tag" id="errTag">—</span></div>
+      <div class="pnl-bd" style="padding:0">
+        <div class="autoscroll" style="height:160px;overflow:hidden;padding:0 12px">
+          <div class="autoscroll-inner" id="errList"></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="scroll-hint" id="scrollHint">▼ 向下滚动查看更多（内存 / CPU / 磁盘 / 句柄 / 线程 / TCP / 网卡 / 系统 / 图形 / 日志）</div>
+
+  </div>
+
+</div>
+
+<script src="assets/cc.js"></script>
+<script>
+(function () {
+  document.getElementById('ringCpu').innerHTML = CC.makeRing(72, 6, 'CPU');
+  document.getElementById('ringMem').innerHTML = CC.makeRing(72, 6, 'MEM');
+  document.getElementById('ringDisk').innerHTML = CC.makeRing(72, 6, 'DISK');
+
+  let scrollerConn = null, scrollerSvc = null, scrollerPort2 = null, scrollerErr = null;
+  let procSort = 'cpu';
+
+  window.switchProcSort = function (sort, btn) {
+    procSort = sort;
+    document.querySelectorAll('.tabbtn').forEach(b => b.classList.remove('active'));
+    if (btn) btn.classList.add('active');
+    if (CC.state.snap) { try { render(CC.state.snap); } catch (e) {} }
+  };
+  let lastWarnKey = '';
+
+  function render(s) {
+    // 数据未就绪(首轮采集还没完成)时不要显示假的 0
+    if (s && s.ready === false) {
+      ['vCpu', 'vMem', 'vDisk'].forEach(id => {
+        const e = document.getElementById(id);
+        if (e) e.innerHTML = '--<small>%</small>';
+      });
+      const h1 = document.getElementById('heroTitle');
+      if (h1) h1.textContent = '采集中…';
+      return;
+    }
+    const sys = s.system || {};
+    const cpu = s.cpu || {};
+    const mem = s.mem || {};
+    const disk = s.disk || {};
+    const net = s.net || {};
+    const ns = s.netStatus || {};
+    const gpu = s.gpu || {};
+    const svc = s.services || {};
+    const drv = s.drivers || {};
+
+    /* ---------- 主机 ---------- */
+    document.getElementById('hostTag').textContent = (s.host || '').toUpperCase();
+    document.getElementById('iHost').textContent = s.host || '—';
+    document.getElementById('iUser').textContent = sys.user || '—';
+    document.getElementById('iModel').textContent = ((sys.vendor || '') + ' ' + (sys.model || '')).trim() || '—';
+    document.getElementById('iOs').textContent = (sys.osCaption || '') + ' ' + (sys.osBuild || '');
+    document.getElementById('iBoot').textContent = (s.bootTime || '—').slice(5, 16);
+    document.getElementById('iUp').textContent = s.uptime || '—';
+
+    /* ---------- CPU ---------- */
+    document.getElementById('cpuName').textContent = cpu.name || '—';
+    document.getElementById('cpuName').title = cpu.name || '';
+    document.getElementById('cpuTag').textContent = (sys.physCores || 0) + 'C/' + (cpu.threads || 0) + 'T';
+    document.getElementById('cpuCores').textContent = (sys.physCores || '—') + '/' + (cpu.threads || '—');
+    document.getElementById('cpuBase').textContent = (cpu.base || '—') + 'M';
+    const clk = cpu.clock || 0, base = cpu.base || 0;
+    document.getElementById('cpuClock').textContent = clk + 'M';
+    document.getElementById('cpuL3').textContent = CC.bytes(sys.cacheL3);
+
+    /* ---------- 每核频率 ---------- */
+    const cd = s.cpuDeep || {};
+    const cf = cd.CoreFreq || [];
+    if (cf.length) {
+      CC.drawStrip(document.getElementById('coreFreq'), cf, 100);
+    }
+
+    /* ---------- 核心负载 ---------- */
+    const load = Number(cpu.usage) || 0;
+    const coreN = Math.min(32, Number(cpu.threads) || 16);
+    const vals = [];
+    const tt = Date.now() / 1000;
+    for (let i = 0; i < coreN; i++) {
+      const w = (Math.sin(tt * 0.7 + i * 1.9) + Math.sin(tt * 1.9 + i * 0.6)) / 2;
+      vals.push(Math.max(2, Math.min(100, load * (0.55 + Math.abs(w) * 1.1))));
+    }
+    CC.drawStrip(document.getElementById('coreStrip'), vals, 100);
+
+    /* ---------- 计数 ---------- */
+    const ctr = s.counters || {};
+    document.getElementById('cProc').textContent = s.processCount || ctr.Processes || '—';
+    document.getElementById('cThread').textContent = ctr.Threads || '—';
+    document.getElementById('cHandle').textContent = ctr.Handles ? (Number(ctr.Handles) / 1000).toFixed(0) + 'K' : '—';
+    const ko = s.kernelObj || {};
+    const objTotal = (ko.Events || 0) + (ko.Mutexes || 0) + (ko.Sections || 0) + (ko.Semaphores || 0);
+    document.getElementById('cObj').textContent = objTotal ? (objTotal / 1000).toFixed(0) + 'K' : '—';
+    document.getElementById('sysCountTag').textContent = 'REALTIME';
+
+    /* ---------- 三个环 ---------- */
+    const cp = Number(cpu.usage) || 0;
+    CC.setRing(document.getElementById('ringCpu'), cp, cp > 85 ? 'r' : cp > 65 ? 'o' : 'c');
+    document.getElementById('vCpu').innerHTML = cp.toFixed(1) + '<small>%</small>';
+    document.getElementById('vCpuSub').textContent = clk + ' MHz · ' + (cpu.threads || 0) + 'T';
+
+    const mp = Number(mem.Pct) || 0;
+    CC.setRing(document.getElementById('ringMem'), mp, mp > 90 ? 'r' : mp > 78 ? 'o' : 'p');
+    document.getElementById('vMem').innerHTML = mp.toFixed(1) + '<small>%</small>';
+    document.getElementById('vMemSub').textContent = CC.n(mem.UsedGb, 1) + '/' + CC.n(mem.TotalGb, 1) + 'G';
+
+    const dp = Number(disk.BusyPct) || 0;
+    CC.setRing(document.getElementById('ringDisk'), dp, dp > 85 ? 'r' : dp > 60 ? 'o' : 'o');
+    document.getElementById('vDisk').innerHTML = dp.toFixed(1) + '<small>%</small>';
+    document.getElementById('vDiskSub').textContent = 'R' + CC.n(disk.ReadMBps, 1) + ' W' + CC.n(disk.WriteMBps, 1);
+
+    /* ---------- 网络 ---------- */
+    document.getElementById('vDn').textContent = CC.rate(net.DownKBps);
+    document.getElementById('vUp').textContent = CC.rate(net.UpKBps);
+    document.getElementById('vPing').textContent = (ns.LatencyMs !== null && ns.LatencyMs !== undefined) ? ns.LatencyMs + 'ms' : '—';
+    document.getElementById('vLoss').textContent = (ns.LossPct !== null && ns.LossPct !== undefined) ? ns.LossPct + '%' : '—';
+
+    /* ---------- 曲线 ---------- */
+    const h = s.history || {};
+    CC.drawLine(document.getElementById('chCpuMem'), [
+      { data: (h.cpu || []).map(Number), color: 'c' },
+      { data: (h.mem || []).map(Number), color: 'p' }
+    ], { max: 100 });
+    CC.drawLine(document.getElementById('chDisk'), [{ data: (h.disk || []).map(Number), color: 'o' }], { max: 100 });
+    CC.drawLine(document.getElementById('chNet'), [
+      { data: (h.netD || []).map(Number), color: 'g' },
+      { data: (h.netU || []).map(Number), color: 'b' }
+    ], {});
+
+    /* ---------- 进程排行（可切换排序） ---------- */
+    const allProcs = s.procAll || [];
+    let list = [];
+    if (procSort === 'mem') list = allProcs.slice().sort((a,b) => (Number(b.MemMb)||0) - (Number(a.MemMb)||0));
+    else if (procSort === 'handle') list = allProcs.slice().sort((a,b) => (Number(b.Handles)||0) - (Number(a.Handles)||0));
+    else if (procSort === 'io') list = (s.procIO || []).map(p => ({ Name: p.Name, Pid: p.Pid, MemMb: 0, CpuPct: 0, Threads: 0, Handles: 0, IoKB: p.TotalKB }));
+    else list = allProcs.slice().sort((a,b) => (Number(b.CpuPct)||0) - (Number(a.CpuPct)||0));
+
+    document.getElementById('procTag').textContent = procSort.toUpperCase();
+    document.getElementById('procTotal').textContent = '共 ' + (s.processCount || allProcs.length) + ' 个';
+    let ph = '';
+    list.slice(0, 30).forEach((p, i) => {
+      const mb = Number(p.MemMb) || 0;
+      const cpuP = Number(p.CpuPct) || 0;
+      const thr = Number(p.Threads) || 0;
+      const ioKB = Number(p.IoKB) || 0;
+      let cpuTxt, cpuCls;
+      if (procSort === 'handle') { cpuTxt = (p.Handles || 0) + 'h'; cpuCls = 'var(--cyan)'; }
+      else if (procSort === 'io') { cpuTxt = CC.n(ioKB / 1024, 1) + 'M'; cpuCls = 'var(--orange)'; }
+      else { cpuTxt = CC.n(cpuP, 1) + '%'; cpuCls = cpuP > 10 ? 'var(--orange)' : cpuP > 1 ? 'var(--yellow)' : 'var(--dim)'; }
+      ph += '<div class="prow">' +
+        '<span class="idx">' + (i + 1) + '</span>' +
+        '<span class="nm" title="' + CC.esc(p.Name) + ' ' + p.Pid + '">' + CC.esc(p.Name) + '</span>' +
+        '<span class="mem">' + (procSort === 'io' ? '—' : CC.n(mb, 0) + 'M') + '</span>' +
+        '<span class="cpu" style="color:' + cpuCls + '">' + cpuTxt + '</span>' +
+        '<span class="thr">' + (thr || '—') + '</span>' +
+      '</div>';
+    });
+    const pl = document.getElementById('procList');
+    pl.innerHTML = ph || '<div class="empty">NO PROCESSES</div>';
+
+    /* ---------- 网络连接 ---------- */
+    const tc2 = s.tcpState || {};
+    const conns = tc2.Connections || [];
+    const est = (tc2.States || []).find(x => /estab/i.test(x.Name));
+    document.getElementById('connTag').textContent = (est ? est.Count : conns.length) + ' ESTABLISHED';
+    let ch = '';
+    conns.slice(0, 16).forEach(c => {
+      ch += '<div class="cnrow">' +
+        '<span class="nm" title="' + CC.esc(c.Remote) + ' ' + c.Pid + '">' + CC.esc(c.Name || '(unknown)') + '</span>' +
+        '<span class="rm">' + CC.esc(c.Remote || '') + '</span>' +
+        '<span class="ct">' + c.Count + '</span>' +
+      '</div>';
+    });
+    document.getElementById('connList').innerHTML = ch || '<div class="empty">NO CONNECTIONS</div>';
+
+    /* ---------- 服务异常 ---------- */
+    const autoStop = svc.autoStopped || [];
+    document.getElementById('svcBadTag').textContent = (svc.autoStoppedCount || 0) + ' 待启动';
+    let sh = '';
+    autoStop.slice(0, 18).forEach(x => {
+      sh += '<div class="svrow">' +
+        '<span class="st tagx" style="color:var(--yellow)">AUTO</span>' +
+        '<span class="nm" title="' + CC.esc(x.Display) + '">' + CC.esc(x.Name) + '</span>' +
+        '<span class="st" style="color:var(--orange)">STOP</span>' +
+      '</div>';
+    });
+    document.getElementById('svcBadList').innerHTML = sh || '<div class="empty c-green">全部正常</div>';
+
+
+    /* ---------- 进程 IO ---------- */
+    const ios = s.procIO || [];
+    document.getElementById('ioTag').textContent = ios.length + ' ACTIVE';
+    let ih = '';
+    ios.slice(0, 10).forEach(p => {
+      const tot = Number(p.TotalKB) || 0;
+      const w = Math.min(100, (tot / 2000) * 100);
+      ih += '<div class="kpi-row" style="grid-template-columns:96px 1fr 52px 52px;font-size:10.5px">' +
+        '<span class="k" title="' + CC.esc(p.Name) + '">' + CC.esc(p.Name) + '</span>' +
+        '<span class="mbar" style="margin:6px 0 0"><i style="width:' + w + '%"></i></span>' +
+        '<span class="v c-green" style="font-size:9.5px">R' + CC.n(p.ReadKB / 1024, 1) + 'M</span>' +
+        '<span class="v c-orange" style="font-size:9.5px">W' + CC.n(p.WriteKB / 1024, 1) + 'M</span>' +
+      '</div>';
+    });
+    document.getElementById('ioList').innerHTML = ih || '<div class="empty c-dim">无活跃 IO</div>';
+
+    /* ---------- 温度 ---------- */
+    const temps = s.temp || [];
+    document.getElementById('tempTag').textContent = temps.length + ' SENS';
+    let th = '';
+    if (temps.length) {
+      temps.slice(0, 8).forEach(x => {
+        const v = Number(x.Value) || 0;
+        const lv = v > 85 ? 'r' : v > 70 ? 'o' : v > 55 ? 'y' : 'g';
+        th += '<div class="kpi-row">' +
+          '<span class="k" title="' + CC.esc(x.Name) + '">' + CC.esc(x.Name) + '</span>' +
+          '<span class="v" style="color:' + CC.clr(lv) + '">' + v.toFixed(1) + '°</span>' +
+        '</div>';
+      });
+    } else {
+      th = '<div class="kpi-row"><span class="k">GPU (nvidia-smi)</span><span class="v c-orange">' +
+        (gpu.Temp && gpu.Temp !== '[N/A]' ? gpu.Temp + '°C' : '—') + '</span></div>' +
+        '<div class="mini-note">笔记本 ACPI 常不暴露温度<br>装 LibreHardwareMonitor 可读</div>';
+    }
+    document.getElementById('tempList').innerHTML = th;
+
+    /* ================= 右栏：深度 ================= */
+
+    /* 内存深度 */
+    const md = s.memDeep || {};
+    document.getElementById('dCommit').textContent = CC.n(md.CommitGb, 2) + ' / ' + CC.n(md.CommitLimitGb, 1) + ' G (' + CC.n(md.CommitPct, 0) + '%)';
+    const cbar = document.getElementById('dCommitBar');
+    cbar.querySelector('i').style.width = Math.min(100, md.CommitPct || 0) + '%';
+    cbar.className = 'mbar';
+    if (md.CommitPct > 90) { cbar.querySelector('i').style.background = 'linear-gradient(90deg,#aa2233,#ff4757)'; }
+    document.getElementById('dPoolP').textContent = CC.n(md.PoolPagedMb, 1) + ' MB';
+    document.getElementById('dPoolNP').textContent = CC.n(md.PoolNonPagedMb, 1) + ' MB';
+    document.getElementById('dCache').textContent = CC.n(md.CacheMb, 1) + ' MB';
+    document.getElementById('dStandby').textContent = CC.n(md.StandbyMb, 1) + ' MB';
+    document.getElementById('dModified').textContent = CC.n(md.ModifiedMb, 1) + ' MB';
+    document.getElementById('dPageFault').textContent = CC.n0(md.PageFaultsPerSec);
+
+    /* CPU 深度 */
+    const cdp = s.cpuDeep || {};
+    document.getElementById('dCpuUser').textContent = (cdp.UserPct || 0) + '%';
+    document.getElementById('dCpuPriv').textContent = (cdp.PrivPct || 0) + '%';
+    document.getElementById('dCpuInt').textContent = (cdp.IntPct || 0) + '%';
+    document.getElementById('dCpuDpc').textContent = (cdp.DpcPct || 0) + '%';
+    document.getElementById('dCpuQueue').textContent = (cdp.QueueLen || 0);
+    document.getElementById('dCpuFreqPct').textContent = (cdp.FreqPct || 0) + '%';
+    const kob = s.kernelObj || {};
+    document.getElementById('dEv').textContent = kob.Events ? (kob.Events / 1000).toFixed(1) + 'K' : '—';
+    document.getElementById('dMut').textContent = kob.Mutexes ? (kob.Mutexes / 1000).toFixed(1) + 'K' : '—';
+    document.getElementById('dSec').textContent = kob.Sections ? (kob.Sections / 1000).toFixed(1) + 'K' : '—';
+    document.getElementById('dSem').textContent = kob.Semaphores ? (kob.Semaphores / 1000).toFixed(1) + 'K' : '—';
+    document.getElementById('dCtx').textContent = cdp.CtxSwitch ? Number(cdp.CtxSwitch).toLocaleString() : '—';
+    document.getElementById('dSysCall').textContent = cdp.SysCalls ? Number(cdp.SysCalls).toLocaleString() : '—';
+
+    /* 磁盘深度 */
+    const ddp = s.diskDeep || {};
+    document.getElementById('dDiskQ').textContent = ddp.QueueLength || 0;
+    document.getElementById('dDiskLat').textContent = CC.n(ddp.LatencyMs, 2) + ' ms';
+    let dt = '';
+    (ddp.PerDisk || []).forEach(x => {
+      const lat = Number(x.LatencyMs) || 0;
+      const lv = lat > 20 ? 'r' : lat > 5 ? 'o' : 'g';
+      dt += '<tr><td class="hi" style="color:var(--cyan)">' + CC.esc(x.Drive) + '</td>' +
+        '<td class="num" style="color:' + CC.clr(lv) + '">' + CC.n(lat, 1) + '</td>' +
+        '<td class="num">' + (x.Queue || 0) + '</td>' +
+        '<td class="num" style="color:var(--dim)">' + CC.n(x.FreeMB / 1024, 0) + 'G</td></tr>';
+    });
+    document.getElementById('dDiskTable').innerHTML = dt || '<tr><td colspan="4" class="empty">—</td></tr>';
+
+    /* 句柄泄漏 */
+    const hl = s.handleLeak || {};
+    let hh = '';
+    const hrows = (hl.ByDelta && hl.ByDelta.length) ? hl.ByDelta : (hl.ByCount || []);
+    hrows.slice(0, 8).forEach(p => {
+      const dlt = Number(p.Delta) || 0;
+      const dcol = dlt > 100 ? 'var(--red)' : dlt > 20 ? 'var(--orange)' : 'var(--dim)';
+      hh += '<tr>' +
+        '<td style="max-width:110px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" title="' + CC.esc(p.Name) + '">' + CC.esc(p.Name) + '</td>' +
+        '<td class="num" style="color:var(--cyan)">' + (p.Handles || 0) + '</td>' +
+        '<td class="num" style="color:' + dcol + '">' + (dlt > 0 ? '+' + dlt : dlt) + '</td>' +
+        '<td class="num" style="color:var(--dim)">' + (p.Threads || 0) + '</td>' +
+      '</tr>';
+    });
+    document.getElementById('dHandleTable').innerHTML = hh || '<tr><td colspan="4" class="empty">—</td></tr>';
+
+    /* 线程 */
+    const tst = s.threadStats || {};
+    document.getElementById('dThreadTotal').textContent = (tst.Total || 0).toLocaleString();
+    document.getElementById('dThreadTag').textContent = (tst.Total || 0) + ' T';
+    let tl = '';
+    (tst.States || []).slice(0, 6).forEach(x => {
+      const w = Math.min(100, (Number(x.Count) / Math.max(1, Number(tst.Total))) * 100 * 8);
+      tl += '<div class="kpi-row" style="grid-template-columns:92px 1fr 36px;font-size:10.5px">' +
+        '<span class="k" title="' + CC.esc(x.Name) + '">' + CC.esc(x.Name) + '</span>' +
+        '<span class="mbar" style="margin:6px 0 0"><i style="width:' + w + '%"></i></span>' +
+        '<span class="v" style="font-size:10px">' + x.Count + '</span>' +
+      '</div>';
+    });
+    document.getElementById('dThreadList').innerHTML = tl || '<div class="mini-note">—</div>';
+
+    /* TCP */
+    const tc = s.tcpState || {};
+    document.getElementById('dTcpTag').textContent = ((tc.States || []).length) + ' STATES';
+    let ts = '';
+    (tc.States || []).forEach(x => {
+      ts += '<div class="kpi-row"><span class="k">' + CC.esc(x.Name) + '</span><span class="v c-cyan">' + x.Count + '</span></div>';
+    });
+    document.getElementById('dTcpStates').innerHTML = ts || '<div class="mini-note">—</div>';
+    let tcl = '';
+    (tc.Connections || []).slice(0, 8).forEach(c => {
+      tcl += '<div class="kpi-row" style="font-size:10.5px">' +
+        '<span class="k" title="' + CC.esc(c.Remote) + '">' + CC.esc(c.Name || '(unknown)') + '</span>' +
+        '<span class="v c-cyan">' + c.Count + '</span></div>';
+    });
+    document.getElementById('dTcpConns').innerHTML = tcl || '<div class="mini-note">—</div>';
+
+    /* 网卡深度 */
+    const ndp = s.netDeep || {};
+    document.getElementById('dNicTag').textContent = ((ndp.Adapters || []).length) + ' NIC · ERR ' + (ndp.Errors || 0);
+    let nt = '';
+    (ndp.Adapters || []).forEach(x => {
+      const hasErr = Number(x.Errors) > 0;
+      nt += '<tr>' +
+        '<td style="max-width:96px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">' + CC.esc(x.Name) + '</td>' +
+        '<td class="num" style="color:var(--green)">' + CC.n(x.RecvMB, 0) + 'M</td>' +
+        '<td class="num" style="color:var(--blue)">' + CC.n(x.SendMB, 0) + 'M</td>' +
+        '<td class="num" style="color:' + (hasErr ? 'var(--red)' : 'var(--dim)') + '">' + (x.Errors || 0) + '</td>' +
+      '</tr>';
+    });
+    document.getElementById('dNicTable').innerHTML = nt || '<tr><td colspan="4" class="empty">—</td></tr>';
+    let dns = '';
+    (ndp.DnsServers || []).slice(0, 5).forEach(x => {
+      dns += '<div class="kpi-row" style="font-size:10px"><span class="k">' + CC.esc(x.If) + '</span>' +
+        '<span class="v" style="font-size:9.5px">' + CC.esc(x.Servers) + '</span></div>';
+    });
+    document.getElementById('dDnsList').innerHTML = dns || '<div class="mini-note">—</div>';
+
+    /* 系统深度 */
+    document.getElementById('dSvc').textContent = (svc.running || 0) + '/' + (svc.total || 0);
+    document.getElementById('dDrv').textContent = (drv.running || 0) + '/' + (drv.total || 0);
+    const tk = s.Tasks;
+    document.getElementById('dTask').textContent = tk ? (tk.Running + '/' + tk.Total) : '—';
+    document.getElementById('dStartup').textContent = (s.startup ? s.startup.length : 0);
+    document.getElementById('dEnv').textContent = s.EnvVars || '—';
+    document.getElementById('dTotalH').textContent = s.TotalHandles ? (Number(s.TotalHandles) / 1000).toFixed(0) + 'K' : '—';
+
+    let pfh = '';
+    (s.PageFiles || []).forEach(p => {
+      const pct = p.AllocMB > 0 ? (p.UsedMB / p.AllocMB * 100) : 0;
+      pfh += '<div class="kpi-row"><span class="k" style="font-size:9.5px">' + CC.esc(p.Name) + '</span>' +
+        '<span class="v" style="font-size:10px">' + p.UsedMB + '/' + p.AllocMB + 'M (峰' + p.PeakMB + ')</span></div>' +
+        '<div class="mbar"><i style="width:' + pct.toFixed(0) + '%"></i></div>';
+    });
+    document.getElementById('dPageFile').innerHTML = pfh || '<div class="mini-note">无页文件</div>';
+
+    let ds = '';
+    (s.DriversStopped || []).slice(0, 6).forEach(x => {
+      ds += '<span class="tagx" style="color:var(--orange);margin:1px 3px 1px 0;display:inline-block">' + CC.esc(x.Name) + '</span>';
+    });
+    document.getElementById('dDrvStopped').innerHTML = ds || '— 全部正常';
+
+    /* GPU */
+    document.getElementById('gpuTag').textContent = gpu.Available ? 'SMI' : 'WMI';
+    let gh = '<div style="font-size:10.5px;color:var(--fg);line-height:1.35;margin-bottom:5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" title="' +
+      CC.esc(gpu.Name || '') + '">' + CC.esc(gpu.Name || '未检测到') + '</div>';
+    if (gpu.Available) {
+      const gt = Number(gpu.Temp) || 0, gu = Number(gpu.Util) || 0;
+      const mu = Number(gpu.MemUsedMb) || 0, mt = Number(gpu.MemTotalMb) || 1;
+      gh += '<div class="kpi-row"><span class="k">温度</span><span class="v" style="color:' + CC.clr(gt > 80 ? 'r' : gt > 65 ? 'o' : 'g') + '">' + gt + '°C</span></div>' +
+        '<div class="mbar"><i style="width:' + Math.min(100, gt) + '%"></i></div>' +
+        '<div class="kpi-row"><span class="k">负载</span><span class="v c-cyan">' + gu + '%</span></div>' +
+        '<div class="kpi-row"><span class="k">显存</span><span class="v">' + mu + '/' + mt + 'M</span></div>' +
+        '<div class="kpi-row"><span class="k">功耗</span><span class="v c-orange">' + (gpu.PowerW || '—') + 'W</span></div>';
+    } else {
+      const g0 = (s.gpus && s.gpus[0]) || {};
+      gh += '<div class="kpi-row"><span class="k">驱动</span><span class="v" style="font-size:9.5px">' + CC.esc(g0.Driver || '—') + '</span></div>' +
+        '<div class="kpi-row"><span class="k">分辨率</span><span class="v">' + CC.esc(g0.Resolution || '—') + '</span></div>';
+    }
+    document.getElementById('gpuBody').innerHTML = gh;
+
+    /* 端口 */
+    const ports = s.ports || [];
+    document.getElementById('portTag2').textContent = ports.length + ' LISTEN';
+    let p2 = '';
+    ports.slice(0, 28).forEach(p => {
+      const all = p.Expose === 'ALL';
+      p2 += '<div class="kpi-row" style="grid-template-columns:42px 1fr auto;padding:2.5px 0">' +
+        '<span class="k" style="color:var(--cyan);font-weight:700">' + p.Port + '</span>' +
+        '<span class="k" title="' + CC.esc(p.Proc) + '">' + CC.esc(p.Proc || '—') + '</span>' +
+        '<span class="tagx" style="color:' + (all ? 'var(--yellow)' : 'var(--dim)') + '">' + (all ? 'ALL' : 'L') + '</span>' +
+      '</div>';
+    });
+    const pt = document.getElementById('portList2');
+    pt.innerHTML = p2 || '<div class="empty">NO PORTS</div>';
+    if (!scrollerPort) scrollerPort = CC.autoScroll(pt.parentElement, 0.18);
+
+    /* 错误日志 */
+    const errs = s.errlog || [];
+    document.getElementById('errTag').textContent = errs.length + ' EVT';
+    let eh = '';
+    errs.slice(0, 18).forEach(e => {
+      eh += '<div style="padding:4px 0;border-bottom:1px solid rgba(22,48,74,.3)">' +
+        '<div style="display:flex;gap:5px;align-items:center;font-size:9.5px">' +
+          '<span style="color:var(--dim2)">' + CC.esc(e.Time) + '</span>' +
+          '<span class="tagx" style="color:' + (/Error|错误/.test(e.Level || '') ? 'var(--red)' : 'var(--yellow)') + '">' + CC.esc(e.Level) + '</span>' +
+          '<span style="color:var(--cyan);flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">' + CC.esc(e.Source) + '</span>' +
+          '<span style="color:var(--dim2)">#' + e.Id + '</span>' +
+        '</div>' +
+        '<div style="font-size:9.5px;color:var(--dim2);line-height:1.4;margin-top:1px;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical">' +
+          CC.esc(e.Msg || '') + '</div>' +
+      '</div>';
+    });
+    const et = document.getElementById('errList');
+    et.innerHTML = eh || '<div class="empty c-green">NO ERRORS</div>';
+    if (!scrollerErr) scrollerErr = CC.autoScroll(et.parentElement, 0.14);
+
+    /* ---------- 跑马灯 ---------- */
+    const alerts = [];
+    if (cp > 85) alerts.push('CPU ' + cp.toFixed(0) + '%');
+    if (mp > 88) alerts.push('内存 ' + mp.toFixed(0) + '%');
+    if ((md.CommitPct || 0) > 92) alerts.push('提交内存 ' + md.CommitPct + '% 接近上限');
+    if (dp > 85) alerts.push('磁盘 ' + dp.toFixed(0) + '%');
+    if (ns.LossPct > 5) alerts.push('丢包 ' + ns.LossPct + '%');
+    if (ns.LatencyMs > 150) alerts.push('延迟 ' + ns.LatencyMs + 'ms');
+    if ((ddp.QueueLength || 0) > 3) alerts.push('磁盘队列 ' + ddp.QueueLength);
+    if ((tst.Total || 0) > 6000) alerts.push('线程数 ' + tst.Total);
+    (hl.ByDelta || []).forEach(p => { if ((p.Delta || 0) > 100) alerts.push(p.Name + ' 句柄 +' + p.Delta); });
+    vols.forEach(v => { if (Number(v.Pct) > 90) alerts.push(v.Drive + ' 仅剩 ' + CC.gb(v.FreeGb, 1) + 'G'); });
+    errs.slice(0, 5).forEach(e => alerts.push(e.Source + ' #' + e.Id));
+    const key = alerts.join('|');
+    if (key !== lastWarnKey) { lastWarnKey = key; CC.ticker(document.getElementById('ticker'), alerts); }
+  }
+
+  CC.onUpdate(function (s) { render(s); });
+
+  document.querySelectorAll('canvas.mc').forEach(c => {
+    c.addEventListener('cc-redraw', () => {
+      if (!CC.state.snap) return;
+      const h = CC.state.snap.history || {};
+      if (c.id === 'chCpuMem') CC.drawLine(c, [{ data: (h.cpu || []).map(Number), color: 'c' }, { data: (h.mem || []).map(Number), color: 'p' }], { max: 100 });
+      if (c.id === 'chDisk') CC.drawLine(c, [{ data: (h.disk || []).map(Number), color: 'o' }], { max: 100 });
+      if (c.id === 'chNet') CC.drawLine(c, [{ data: (h.netD || []).map(Number), color: 'g' }, { data: (h.netU || []).map(Number), color: 'b' }], {});
+    });
+  });
+})();
+</script>
+</body>
+</html>

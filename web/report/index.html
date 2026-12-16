@@ -1,0 +1,302 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AutoDiag · 体检报告全文</title>
+<link rel="stylesheet" href="/assets/cc.css">
+<link rel="stylesheet" href="/assets/layout-fix.css">
+<style>
+  .rp-wrap { position: fixed; left: 0; right: 0; top: 68px; bottom: 0; display: flex; flex-direction: column; padding: 8px 10px 12px; box-sizing: border-box; gap: 8px; height: calc(100vh - 68px - 34px - 8px); }
+  .rp-bar { flex: 0 0 auto; display: flex; align-items: center; gap: 10px; padding: 7px 12px; background: rgba(13,22,32,.92); border: 1px solid var(--line); }
+  .rp-bar select, .rp-bar button { font-family: inherit; font-size: 11.5px; padding: 4px 10px; background: #0d1620; color: var(--fg2); border: 1px solid var(--line2); border-radius: 2px; cursor: pointer; }
+  .rp-bar select:hover, .rp-bar button:hover { border-color: var(--cyan); color: var(--fg); }
+  .rp-bar button.active { background: var(--cyan); color: #001018; border-color: var(--cyan); font-weight: 700; }
+  .rp-search { flex: 1; min-width: 80px; font-family: inherit; font-size: 11.5px; padding: 4px 10px; background: #0a1119; color: var(--fg); border: 1px solid var(--line2); border-radius: 2px; outline: none; }
+  .rp-search:focus { border-color: var(--cyan); }
+  .rp-body { flex: 1; display: flex; gap: 8px; min-height: 0; }
+  .rp-nav { flex: 0 0 260px; overflow-y: auto; background: rgba(13,22,32,.92); border: 1px solid var(--line); padding: 6px; }
+  .rp-nav a { display: block; padding: 3px 8px; font-size: 11px; color: var(--dim); text-decoration: none; border-left: 2px solid transparent; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .rp-nav a:hover { color: var(--cyan); background: rgba(0,229,255,.06); border-left-color: var(--cyan); }
+  .rp-nav a.g1 { color: var(--cyan); font-weight: 700; font-size: 11.5px; margin-top: 6px; }
+  .rp-nav a.g2 { padding-left: 18px; }
+  .rp-main { flex: 1; overflow: auto; background: rgba(10,17,25,.92); border: 1px solid var(--line); padding: 12px 16px; }
+  .rp-main pre { margin: 0; font-family: inherit; font-size: 11.5px; line-height: 1.62; color: var(--fg2); white-space: pre-wrap; word-break: break-word; }
+  .rp-main .sec-h { color: var(--cyan); font-weight: 700; font-size: 13px; margin: 16px 0 6px; padding-bottom: 4px; border-bottom: 1px solid var(--line2); }
+  .rp-main .sec-h:first-child { margin-top: 0; }
+  .rp-main .warn-line { color: var(--orange); }
+  .rp-main .err-line { color: var(--red); }
+  .rp-main .ok-line { color: var(--green); }
+  .rp-main .note-line { color: var(--dim2); }
+  .rp-main mark { background: rgba(255,217,61,.35); color: #fff; padding: 0 1px; border-radius: 1px; }
+  .rp-empty { display: flex; align-items: center; justify-content: center; height: 100%; color: var(--dim2); font-size: 12px; }
+  .btn2 { padding: 6px 14px; font-family: inherit; font-size: 11.5px; color: var(--fg2); background: rgba(0,229,255,.06); border: 1px solid var(--line2); border-radius: 3px; cursor: pointer; transition: all .15s; }
+  .btn2:hover { border-color: var(--cyan); color: var(--fg); background: rgba(0,229,255,.14); }
+  .btn2.primary { color: #001018; background: var(--cyan); border-color: var(--cyan); font-weight: 700; }
+  .btn2.primary:hover { background: #22d3ee; }
+</style>
+</head>
+<body>
+
+<div class="hdr">
+  <div class="logo"><span class="mark"></span><div>AUTODIAG<small>REPORT BROWSER</small></div></div>
+  <nav class="nav">
+    <a href="/cc.html">指挥中心</a>
+    <a href="/cpu.html">处理器</a>
+    <a href="/memory.html">内存</a>
+    <a href="/disk.html">存储</a>
+    <a href="/network.html">网络</a>
+    <a href="/gpu.html">图形</a>
+    <a href="/process.html">进程</a>
+    <a href="/logs.html">日志</a>
+    <a href="/report/index.html">报告全文</a>
+    <a href="/tools.html">工具</a>
+  </nav>
+  <div class="hdr-right">
+    <div style="text-align:right;line-height:1.2">
+      <div class="clock" id="clk" style="font-size:15px">--:--:--</div>
+      <div style="font-size:10px;color:var(--dim)" id="dt">----</div>
+    </div>
+    <span class="live" id="live"><i></i>LIVE</span>
+  </div>
+</div>
+
+<div class="rp-wrap">
+  <div class="rp-bar">
+    <span style="font-size:11px;color:var(--dim);letter-spacing:1px">报告</span>
+    <select id="selReport" style="min-width:230px"></select>
+    <span style="width:1px;height:16px;background:var(--line2)"></span>
+    <span style="font-size:11px;color:var(--dim)">视图</span>
+    <button class="tb active" data-view="pretty">结构化</button>
+    <button class="tb" data-view="raw">原始文本</button>
+    <span style="width:1px;height:16px;background:var(--line2)"></span>
+    <input class="rp-search" id="searchBox" placeholder="搜索关键字…（回车高亮，大小写不敏感）">
+    <span id="statInfo" style="font-size:10.5px;color:var(--dim2);white-space:nowrap"></span>
+    <button id="btnRefresh">刷新</button>
+    <button id="btnOpenHtml">打开原始 HTML</button>
+  </div>
+
+  <div class="rp-body">
+    <div class="rp-nav" id="navList"><div class="rp-empty">加载中…</div></div>
+    <div class="rp-main" id="mainPane"><div class="rp-empty">加载中…</div></div>
+  </div>
+</div>
+
+<script src="/assets/cc.js"></script>
+<script>
+(function () {
+  let reports = [];
+  let current = null;
+  let currentText = '';
+  let viewMode = 'pretty';
+  let keyword = '';
+
+  const sel = document.getElementById('selReport');
+  const navList = document.getElementById('navList');
+  const mainPane = document.getElementById('mainPane');
+  const statInfo = document.getElementById('statInfo');
+
+  function fmtTime(s) { return String(s || '').replace(/^(\d{4})(\d{2})(\d{2})_(\d{2})(\d{2})(\d{2})$/, '$1-$2-$3 $4:$5:$6'); }
+
+  /* ---------- 加载报告列表 ---------- */
+  function loadList() {
+    fetch('/api/reports', { cache: 'no-store' })
+      .then(r => r.json())
+      .then(d => {
+        reports = d.reports || [];
+        if (!reports.length) {
+          sel.innerHTML = '<option>无报告</option>';
+          navList.innerHTML = '<div class="rp-empty">桌面 AutoDiag 文件夹里还没有报告<br>先跑一次体检</div>';
+          mainPane.innerHTML = '<div class="rp-empty">无报告</div>';
+          return;
+        }
+        sel.innerHTML = reports.map(r => {
+          const parts = [fmtTime(r.stamp)];
+          if (r.mode) parts.push(r.mode === 'full' ? '全量' : r.mode === 'light' ? '轻量' : r.mode);
+          parts.push(r.warnings + ' 警告');
+          if (r.durationSec) parts.push(Math.round(r.durationSec) + 's');
+          return '<option value="' + r.stamp + '">' + parts.join(' · ') + '</option>';
+        }).join('');
+        loadReport(reports[0].stamp);
+      })
+      .catch(e => {
+        navList.innerHTML = '<div class="rp-empty">加载失败: ' + CC.esc(e) + '</div>';
+      });
+  }
+
+  /* ---------- 解析 TXT 为结构 ---------- */
+  function parseReport(text) {
+    const lines = text.split(/\r?\n/);
+    const sections = [];
+    let cur = null;
+    let inHd = false;
+
+    for (let i = 0; i < lines.length; i++) {
+      const ln = lines[i];
+      // 跳过 ==== 和 ---- 分隔行
+      if (/^\s*={10,}\s*$/.test(ln)) { inHd = !inHd; continue; }
+      if (/^\s*-{10,}\s*$/.test(ln)) { continue; }
+      // ▍小节标题
+      const m = ln.match(/^\s*▍(.+)$/);
+      if (m) {
+        cur = { title: m[1].trim(), lines: [] };
+        sections.push(cur);
+        continue;
+      }
+      if (!cur) {
+        cur = { title: '报告头', lines: [] };
+        sections.push(cur);
+      }
+      cur.lines.push(ln);
+    }
+    return sections;
+  }
+
+  function lineClass(ln) {
+    const t = ln.trim();
+    if (/^\[!!\]|^\[XX\]/.test(t) || /^\d+\.\s*\[/.test(t)) return 'err-line';
+    if (/^@@WARN|⚠|^\[WARN\]/.test(t)) return 'warn-line';
+    if (/^\[OK\]|✔/.test(t)) return 'ok-line';
+    if (/^\(|^（/.test(t)) return 'note-line';
+    return '';
+  }
+
+  function hl(text) {
+    let s = CC.esc(text);
+    if (keyword) {
+      const re = new RegExp('(' + keyword.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + ')', 'gi');
+      s = s.replace(re, '<mark>$1</mark>');
+    }
+    return s;
+  }
+
+  /* ---------- 渲染 ---------- */
+  function renderNav(sections) {
+    let h = '';
+    sections.forEach((s, i) => {
+      const cnt = s.lines.filter(x => x.trim()).length;
+      h += '<a href="#sec' + i + '" title="' + CC.esc(s.title) + '">' + CC.esc(s.title) +
+           ' <span style="color:var(--dim2);font-size:9px">(' + cnt + ')</span></a>';
+    });
+    navList.innerHTML = h || '<div class="rp-empty">无内容</div>';
+  }
+
+  function renderMain(sections) {
+    if (viewMode === 'raw') {
+      mainPane.innerHTML = '<pre>' + hl(currentText) + '</pre>';
+      return;
+    }
+    let h = '';
+    sections.forEach((s, i) => {
+      h += '<div class="sec-h" id="sec' + i + '">▍' + hl(s.title) + '</div>';
+      const body = s.lines.join('\n').replace(/\n{3,}/g, '\n\n').trim();
+      if (!body) {
+        h += '<pre style="color:var(--dim2)">（无数据）</pre>';
+        return;
+      }
+      // 每行判断着色
+      const rows = body.split('\n').map(ln => {
+        const cls = lineClass(ln);
+        return cls ? '<span class="' + cls + '">' + hl(ln) + '</span>' : hl(ln);
+      }).join('\n');
+      h += '<pre>' + rows + '</pre>';
+    });
+    mainPane.innerHTML = h || '<div class="rp-empty">无内容</div>';
+  }
+
+  function stats(sections) {
+    const total = sections.reduce((a, s) => a + s.lines.filter(x => x.trim()).length, 0);
+    let warn = 0, err = 0;
+    sections.forEach(s => s.lines.forEach(l => {
+      if (/^\[!!\]/.test(l.trim())) warn++;
+      if (/^\[XX\]/.test(l.trim())) err++;
+    }));
+    statInfo.textContent = sections.length + ' 小节 · ' + total + ' 行 · ' + warn + ' 警告 · ' + err + ' 错误';
+    statInfo.style.color = err > 0 ? 'var(--red)' : warn > 0 ? 'var(--orange)' : 'var(--dim2)';
+  }
+
+  /* ---------- 加载单份报告 ---------- */
+  function loadReport(stamp) {
+    current = stamp;
+    mainPane.innerHTML = '<div class="rp-empty">加载中…</div>';
+    navList.innerHTML = '<div class="rp-empty">加载中…</div>';
+    const repInfo = (reports || []).find(x => x.stamp === stamp) || {};
+    const kindPref = repInfo.preferred || 'txt';
+    fetch('/api/report/' + stamp + '/' + kindPref, { cache: 'no-store' })
+      .then(r => r.json())
+      .then(d => {
+        if (!d.ok) {
+          const msg = CC.esc(d.error || '未知错误');
+          const files = (d.files || []).length ? '目录里有: ' + CC.esc((d.files || []).join(', ')) : '该目录是空的';
+          navList.innerHTML = '<div class="rp-empty" style="padding:10px;line-height:1.6;font-size:11px">读取失败</div>';
+          mainPane.innerHTML =
+            '<div class="rp-empty" style="flex-direction:column;gap:14px;line-height:1.9">' +
+              '<div style="font-size:15px;color:var(--red);font-weight:700">这份报告读不出来</div>' +
+              '<div style="font-size:12px;color:var(--orange)">' + msg + '</div>' +
+              '<div style="font-size:11.5px;color:var(--dim)">' + files + '</div>' +
+              '<div style="display:flex;gap:10px;margin-top:6px">' +
+                '<button class="btn2" onclick="document.getElementById(\'btnRefresh\').click()">刷新列表</button>' +
+                '<button class="btn2 primary" onclick="DS.action(\'runlight\', this)">跑一次轻量体检</button>' +
+              '</div>' +
+            '</div>';
+          return;
+        }
+        if (d.actualKind && d.actualKind !== 'txt') {
+          // 后端回退到了别的格式, 实时告知
+          statInfo.textContent = '（该报告没有 txt，已改用 ' + d.actualKind + '）';
+        }
+        currentText = d.text || '';
+        const sections = parseReport(currentText);
+        renderNav(sections);
+        renderMain(sections);
+        stats(sections);
+        // 导航点击平滑滚动
+        navList.querySelectorAll('a').forEach(a => {
+          a.onclick = e => {
+            e.preventDefault();
+            const id = a.getAttribute('href').slice(1);
+            const el = document.getElementById(id);
+            if (el) { mainPane.scrollTo({ top: el.offsetTop - 8, behavior: 'smooth' }); }
+          };
+        });
+      })
+      .catch(e => {
+        mainPane.innerHTML = '<div class="rp-empty">网络错误: ' + CC.esc(e) + '</div>';
+      });
+  }
+
+  /* ---------- 事件 ---------- */
+  sel.onchange = () => loadReport(sel.value);
+
+  document.querySelectorAll('.tb').forEach(b => {
+    b.onclick = () => {
+      document.querySelectorAll('.tb').forEach(x => x.classList.remove('active'));
+      b.classList.add('active');
+      viewMode = b.dataset.view;
+      loadReport(current);
+    };
+  });
+
+  document.getElementById('searchBox').onkeydown = e => {
+    if (e.key === 'Enter') {
+      keyword = e.target.value.trim();
+      loadReport(current);
+      setTimeout(() => {
+        const first = mainPane.querySelector('mark');
+        if (first) { first.scrollIntoView({ block: 'center', behavior: 'smooth' }); }
+      }, 200);
+    }
+  };
+
+  document.getElementById('btnRefresh').onclick = () => loadList();
+
+  document.getElementById('btnOpenHtml').onclick = () => {
+    if (!current) return;
+    window.open('/api/report/' + current + '/html', '_blank');
+  };
+
+  loadList();
+})();
+</script>
+</body>
+</html>

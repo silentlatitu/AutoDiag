@@ -1,0 +1,110 @@
+﻿<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AutoDiag · 日志</title>
+<link rel="stylesheet" href="assets/cc.css">
+<style>
+  .lg-item { padding: 8px 12px; border-bottom: 1px solid rgba(22,48,74,.45); }
+  .lg-head { display:flex; gap:10px; align-items:center; font-size:12.5px; }
+  .lg-time { color: var(--dim2); flex:0 0 auto; font-variant-numeric: tabular-nums; }
+  .lg-src { color: var(--cyan); flex:1; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .lg-id { color: var(--dim); flex:0 0 auto; }
+  .lg-msg { font-size: 12.5px; color: var(--fg2); line-height:1.55; margin-top:4px; word-break: break-word; }
+</style>
+</head>
+<body>
+
+<div class="hdr">
+  <div class="logo"><span class="mark"></span><div>AUTODIAG<small>LOG CENTER</small></div></div>
+  <nav class="nav">
+    <a href="/cc.html">指挥中心</a>
+    <a href="/cpu.html">处理器</a>
+    <a href="/memory.html">内存</a>
+    <a href="/disk.html">存储</a>
+    <a href="/network.html">网络</a>
+    <a href="/gpu.html">图形</a>
+    <a href="/process.html">进程</a>
+    <a href="/logs.html">日志</a>
+    <a href="/report/index.html">报告全文</a>
+    <a href="/tools.html">工具</a>
+  </nav>
+  <div class="hdr-right">
+    <div style="text-align:right;line-height:1.25">
+      <div class="clock" id="clk">--:--:--</div>
+      <div style="font-size:11.5px;color:var(--dim)" id="dt">----</div>
+    </div>
+    <span class="live" id="live"><i></i>LIVE</span>
+  </div>
+</div>
+
+<div class="ticker">
+  <div class="ticker-lb"><i></i>ALERT</div>
+  <div class="ticker-vp"><div class="ticker-in" id="ticker"></div></div>
+</div>
+
+<div class="stage" style="grid-template-columns:1fr 1fr;">
+
+  <div class="pnl" style="min-height:0">
+    <div class="pnl-hd"><span class="bar-mark" style="background:var(--red);box-shadow:var(--glow-red)"></span>
+      系统错误日志<span class="tag" id="eTag">近 48 小时</span></div>
+    <div class="pnl-bd scroll" style="padding:0">
+      <div id="sysLog"></div>
+    </div>
+  </div>
+
+  <div class="pnl" style="min-height:0">
+    <div class="pnl-hd"><span class="bar-mark" style="background:var(--yellow)"></span>
+      应用日志<span class="tag" id="aTag">错误/警告</span></div>
+    <div class="pnl-bd scroll" style="padding:0">
+      <div id="appLog"></div>
+    </div>
+  </div>
+
+</div>
+
+<script src="assets/cc.js"></script>
+<script>
+(function () {
+  let lastKey = '';
+
+  function render(list, el) {
+    if (!list || !list.length) {
+      el.innerHTML = '<div class="empty c-green">NO EVENTS · 没有错误或警告</div>';
+      return;
+    }
+    let h = '';
+    list.forEach(e => {
+      const isErr = /Error|错误|严重/i.test(e.Level || '');
+      h += '<div class="lg-item">' +
+        '<div class="lg-head">' +
+          '<span class="lg-time">' + CC.esc(e.Time) + '</span>' +
+          '<span class="bdg ' + (isErr ? 'bad' : 'warn') + '">' + CC.esc(e.Level) + '</span>' +
+          '<span class="lg-src" title="' + CC.esc(e.Source) + '">' + CC.esc(e.Source) + '</span>' +
+          '<span class="lg-id">#' + (e.Id || '') + '</span>' +
+        '</div>' +
+        '<div class="lg-msg">' + CC.esc(e.Msg || '') + '</div>' +
+      '</div>';
+    });
+    el.innerHTML = h;
+  }
+
+  CC.onUpdate(s => {
+    const errs = s.errlog || [];
+    const apps = s.applog || [];
+    render(errs, document.getElementById('sysLog'));
+    render(apps, document.getElementById('appLog'));
+    document.getElementById('eTag').textContent = errs.length + ' 条 · 近48h';
+    document.getElementById('aTag').textContent = apps.length + ' 条 · 近48h';
+
+    const alerts = [];
+    errs.slice(0, 10).forEach(e => alerts.push((e.Level || '') + ' · ' + (e.Source || '') + ' #' + e.Id));
+    apps.slice(0, 6).forEach(e => alerts.push((e.Level || '') + ' · ' + (e.Source || '')));
+    const key = alerts.join('|');
+    if (key !== lastKey) { lastKey = key; CC.ticker(document.getElementById('ticker'), alerts); }
+  });
+})();
+</script>
+</body>
+</html>

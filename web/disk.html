@@ -1,0 +1,154 @@
+﻿<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AutoDiag · 磁盘</title>
+<link rel="stylesheet" href="assets/common.css">
+</head>
+<body>
+<div class="topbar">
+  <div class="brand"><span class="dot"></span>AutoDiag<span class="sub">管理大屏</span></div>
+  <nav class="nav">
+    <a href="/cc.html">指挥中心</a>
+    <a href="/cpu.html">处理器</a>
+    <a href="/memory.html">内存</a>
+    <a href="/disk.html">存储</a>
+    <a href="/network.html">网络</a>
+    <a href="/gpu.html">图形</a>
+    <a href="/process.html">进程</a>
+    <a href="/logs.html">日志</a>
+    <a href="/report/index.html">报告全文</a>
+    <a href="/tools.html">工具</a>
+  </nav>
+  <div class="topright">
+    <span id="hostName" class="hint"></span>
+    <span id="clock"></span>
+    <span id="liveTag" class="live-tag"><i></i>连接中</span>
+  </div>
+</div>
+
+<div class="page">
+  <div class="grid g4" style="margin-bottom:14px">
+    <div class="card">
+      <div class="metric">
+        <div class="label">磁盘活动</div>
+        <div class="value v-orange" id="mBusy">--<small>%</small></div>
+        <div class="foot" id="fBusy">—</div>
+      </div>
+      <div class="bar" id="bBusy" style="margin-top:10px"><i style="width:0%"></i></div>
+    </div>
+    <div class="card">
+      <div class="metric">
+        <div class="label">读取速率</div>
+        <div class="value v-cyan" id="mRead">--<small>MB/s</small></div>
+        <div class="foot">实时</div>
+      </div>
+    </div>
+    <div class="card">
+      <div class="metric">
+        <div class="label">写入速率</div>
+        <div class="value v-green" id="mWrite">--<small>MB/s</small></div>
+        <div class="foot">实时</div>
+      </div>
+    </div>
+    <div class="card">
+      <div class="metric">
+        <div class="label">分区数</div>
+        <div class="value v-purple" id="mVols">--</div>
+        <div class="foot" id="fVols">—</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="card" style="margin-bottom:14px">
+    <h3>磁盘活动曲线 <span class="right">%</span></h3>
+    <canvas class="chart tall" id="chartDisk"></canvas>
+  </div>
+
+  <div class="card" style="margin-bottom:14px">
+    <h3>各分区容量</h3>
+    <div id="volGrid" class="grid g3" style="gap:10px"></div>
+  </div>
+
+  <div class="card">
+    <h3>容量明细</h3>
+    <table>
+      <thead><tr>
+        <th>盘符</th><th>卷标</th><th class="num">总容量</th><th class="num">已用</th>
+        <th class="num">可用</th><th class="num">使用率</th><th>状态</th>
+      </tr></thead>
+      <tbody id="volTable"></tbody>
+    </table>
+  </div>
+</div>
+
+<script src="assets/common.js"></script>
+<script>
+(function () {
+  DS.onUpdate(s => {
+    document.getElementById('hostName').textContent = s.host || '';
+    const d = s.disk || {};
+    const busy = Number(d.BusyPct) || 0;
+
+    document.getElementById('mBusy').innerHTML = busy.toFixed(1) + '<small>%</small>';
+    document.getElementById('fBusy').textContent = busy > 85 ? '繁忙' : busy > 60 ? '较忙' : busy > 20 ? '正常' : '空闲';
+    const bb = document.getElementById('bBusy');
+    bb.querySelector('i').style.width = Math.min(100, busy) + '%';
+    bb.className = 'bar ' + (busy > 85 ? 'bad' : busy > 60 ? 'warn' : '');
+
+    document.getElementById('mRead').innerHTML = DS.fmtNum(d.ReadMBps, 2) + '<small>MB/s</small>';
+    document.getElementById('mWrite').innerHTML = DS.fmtNum(d.WriteMBps, 2) + '<small>MB/s</small>';
+
+    const vols = d.Volumes || [];
+    document.getElementById('mVols').textContent = vols.length;
+    const totAll = vols.reduce((a, v) => a + (Number(v.TotalGb) || 0), 0);
+    const freeAll = vols.reduce((a, v) => a + (Number(v.FreeGb) || 0), 0);
+    document.getElementById('fVols').textContent = '合计 ' + totAll.toFixed(0) + ' GB / 可用 ' + freeAll.toFixed(0) + ' GB';
+
+    // 卡片网格
+    let g = '';
+    vols.forEach(v => {
+      const p = Number(v.Pct) || 0;
+      const col = p > 92 ? 'red' : p > 82 ? 'orange' : p > 65 ? 'yellow' : 'cyan';
+      g += '<div class="card" style="padding:12px;background:linear-gradient(160deg,#131b28,#0e141e)">' +
+        '<div style="display:flex;align-items:baseline;gap:8px">' +
+          '<span style="font-size:17px;font-weight:700;color:var(--cyan)">' + DS.esc(v.Drive) + '</span>' +
+          '<span class="hint" style="flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">' + DS.esc(v.Label || '本地磁盘') + '</span>' +
+          '<span style="font-size:13px;font-weight:700;color:' + DS.hexA(col, 1) + '">' + p.toFixed(0) + '%</span>' +
+        '</div>' +
+        '<div class="bar" style="margin-top:9px"><i style="width:' + p + '%;background:linear-gradient(90deg,' + DS.hexA(col === 'cyan' ? 'blue' : col, .9) + ',' + DS.hexA(col, 1) + ')"></i></div>' +
+        '<div style="display:flex;justify-content:space-between;margin-top:7px;font-size:11.5px;color:var(--dim)">' +
+          '<span>已用 ' + DS.fmtNum(v.UsedGb, 1) + ' GB</span>' +
+          '<span>可用 ' + DS.fmtNum(v.FreeGb, 1) + ' GB</span>' +
+        '</div>' +
+        '<div style="font-size:11px;color:var(--dim2);margin-top:3px">总计 ' + DS.fmtNum(v.TotalGb, 1) + ' GB</div>' +
+        '</div>';
+    });
+    document.getElementById('volGrid').innerHTML = g || '<div class="empty">无分区数据</div>';
+
+    // 表格
+    let rows = '';
+    vols.forEach(v => {
+      const p = Number(v.Pct) || 0;
+      const cls = p > 90 ? 'bad' : p > 80 ? 'warn' : 'ok';
+      const label = p > 90 ? '空间紧张' : p > 80 ? '注意' : '正常';
+      rows += '<tr>' +
+        '<td class="mono" style="color:var(--cyan);font-weight:700">' + DS.esc(v.Drive) + '</td>' +
+        '<td>' + DS.esc(v.Label || '—') + '</td>' +
+        '<td class="num">' + DS.fmtNum(v.TotalGb, 1) + ' GB</td>' +
+        '<td class="num">' + DS.fmtNum(v.UsedGb, 1) + ' GB</td>' +
+        '<td class="num">' + DS.fmtNum(v.FreeGb, 1) + ' GB</td>' +
+        '<td class="num" style="color:' + (p > 90 ? 'var(--red)' : p > 80 ? 'var(--orange)' : 'var(--fg)') + '">' + p.toFixed(1) + ' %</td>' +
+        '<td><span class="pill ' + cls + '">' + label + '</span></td>' +
+        '</tr>';
+    });
+    document.getElementById('volTable').innerHTML = rows || '<tr><td colspan="7" class="empty">无数据</td></tr>';
+
+    const h = s.history || {};
+    DS.drawLine(document.getElementById('chartDisk'), [{ data: (h.disk || []).map(Number), color: 'orange' }], { max: 100, unit: '%' });
+  });
+})();
+</script>
+</body>
+</html>

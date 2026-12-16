@@ -1,0 +1,158 @@
+﻿<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AutoDiag · 内存</title>
+<link rel="stylesheet" href="assets/common.css">
+</head>
+<body>
+<div class="topbar">
+  <div class="brand"><span class="dot"></span>AutoDiag<span class="sub">管理大屏</span></div>
+  <nav class="nav">
+    <a href="/cc.html">指挥中心</a>
+    <a href="/cpu.html">处理器</a>
+    <a href="/memory.html">内存</a>
+    <a href="/disk.html">存储</a>
+    <a href="/network.html">网络</a>
+    <a href="/gpu.html">图形</a>
+    <a href="/process.html">进程</a>
+    <a href="/logs.html">日志</a>
+    <a href="/report/index.html">报告全文</a>
+    <a href="/tools.html">工具</a>
+  </nav>
+  <div class="topright">
+    <span id="hostName" class="hint"></span>
+    <span id="clock"></span>
+    <span id="liveTag" class="live-tag"><i></i>连接中</span>
+  </div>
+</div>
+
+<div class="page">
+  <div class="grid g4" style="margin-bottom:14px">
+    <div class="card">
+      <div class="metric">
+        <div class="label">使用率</div>
+        <div class="value v-purple" id="mPct">--<small>%</small></div>
+        <div class="foot" id="fPct">—</div>
+      </div>
+      <div class="bar" id="bPct" style="margin-top:10px"><i style="width:0%"></i></div>
+    </div>
+    <div class="card">
+      <div class="metric">
+        <div class="label">已用</div>
+        <div class="value v-cyan" id="mUsed">--<small>GB</small></div>
+        <div class="foot" id="fUsed">共 — GB</div>
+      </div>
+    </div>
+    <div class="card">
+      <div class="metric">
+        <div class="label">可用</div>
+        <div class="value v-green" id="mFree">--<small>GB</small></div>
+        <div class="foot">物理内存空闲</div>
+      </div>
+    </div>
+    <div class="card">
+      <div class="metric">
+        <div class="label">提交内存</div>
+        <div class="value v-orange" id="mCommit">--<small>GB</small></div>
+        <div class="foot" id="fCommit">上限 — GB</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="card" style="margin-bottom:14px">
+    <h3>内存使用曲线 <span class="right">%</span></h3>
+    <canvas class="chart tall" id="chartMem"></canvas>
+  </div>
+
+  <div class="grid g2">
+    <div class="card">
+      <h3>物理内存构成</h3>
+      <div style="margin:14px 0">
+        <div style="display:flex;height:26px;border-radius:6px;overflow:hidden;background:#1b2537">
+          <div id="barUsed" style="background:linear-gradient(90deg,#a78bfa,#7c3aed);transition:width .5s;display:flex;align-items:center;justify-content:center;font-size:11px;color:#fff"></div>
+          <div id="barFree" style="background:#223047;transition:width .5s"></div>
+        </div>
+        <div style="display:flex;justify-content:space-between;margin-top:8px;font-size:12px">
+          <span style="color:var(--purple)">已用 <b id="tUsed">—</b></span>
+          <span style="color:var(--dim)">空闲 <b id="tFree">—</b></span>
+        </div>
+      </div>
+      <div class="kv"><span class="k">使用率</span><span class="v" id="d1">—</span></div>
+      <div class="kv"><span class="k">提交 / 上限</span><span class="v" id="d2">—</span></div>
+      <div class="kv"><span class="k">提交占比</span><span class="v" id="d3">—</span></div>
+    </div>
+
+    <div class="card">
+      <h3>占用最高的进程 <span class="right">按内存排序</span></h3>
+      <div id="memTop" class="list"></div>
+    </div>
+  </div>
+
+  <div class="card" style="margin-top:14px">
+    <h3>说明</h3>
+    <div class="note">
+      · <b>使用率</b> = (总物理内存 − 可用物理内存) / 总物理内存<br>
+      · <b>提交内存</b> 包含物理内存 + 页面文件，超过物理内存说明在用页面文件<br>
+      · 数据每 2 秒刷新一次；进程排行每 20 秒刷新
+    </div>
+  </div>
+</div>
+
+<script src="assets/common.js"></script>
+<script>
+(function () {
+  DS.onUpdate(s => {
+    document.getElementById('hostName').textContent = s.host || '';
+    const m = s.mem || {};
+    const pct = Number(m.Pct) || 0;
+
+    document.getElementById('mPct').innerHTML = pct.toFixed(1) + '<small>%</small>';
+    document.getElementById('fPct').textContent = pct > 90 ? '内存紧张' : pct > 75 ? '偏高' : pct > 50 ? '正常' : '充裕';
+
+    const bp = document.getElementById('bPct');
+    bp.querySelector('i').style.width = pct + '%';
+    bp.className = 'bar ' + (pct > 90 ? 'bad' : pct > 75 ? 'warn' : 'green');
+
+    document.getElementById('mUsed').innerHTML = DS.fmtNum(m.UsedGb, 2) + '<small>GB</small>';
+    document.getElementById('fUsed').textContent = '共 ' + DS.fmtNum(m.TotalGb, 1) + ' GB';
+    document.getElementById('mFree').innerHTML = DS.fmtNum(m.FreeGb, 2) + '<small>GB</small>';
+    document.getElementById('mCommit').innerHTML = DS.fmtNum(m.CommitGb, 1) + '<small>GB</small>';
+    document.getElementById('fCommit').textContent = '上限 ' + DS.fmtNum(m.CommitLimitGb, 1) + ' GB';
+
+    // 构成条
+    const used = Number(m.UsedGb) || 0, total = Number(m.TotalGb) || 1;
+    const up = Math.max(0, Math.min(100, (used / total) * 100));
+    document.getElementById('barUsed').style.width = up + '%';
+    document.getElementById('barUsed').textContent = up > 12 ? up.toFixed(0) + '%' : '';
+    document.getElementById('barFree').style.width = (100 - up) + '%';
+    document.getElementById('tUsed').textContent = DS.fmtNum(m.UsedGb, 2) + ' GB';
+    document.getElementById('tFree').textContent = DS.fmtNum(m.FreeGb, 2) + ' GB';
+
+    document.getElementById('d1').textContent = pct.toFixed(1) + ' %';
+    document.getElementById('d2').textContent = DS.fmtNum(m.CommitGb, 2) + ' / ' + DS.fmtNum(m.CommitLimitGb, 2) + ' GB';
+    const cp = m.CommitLimitGb ? (m.CommitGb / m.CommitLimitGb * 100) : 0;
+    document.getElementById('d3').textContent = cp.toFixed(1) + ' %';
+
+    const h = s.history || {};
+    DS.drawLine(document.getElementById('chartMem'), [{ data: (h.mem || []).map(Number), color: 'purple' }], { max: 100, unit: '%' });
+
+    // 进程占用
+    const top = (s.top && s.top.byMem) || [];
+    let html = '';
+    top.forEach(p => {
+      const mb = Number(p.MemMb) || 0;
+      const width = Math.min(100, (mb / (used * 1024 || 1)) * 100 * 3);
+      html += '<div class="row">' +
+        '<span class="name" title="' + DS.esc(p.Name) + '">' + DS.esc(p.Name) + '</span>' +
+        '<span class="mini"><i style="width:' + width.toFixed(1) + '%"></i></span>' +
+        '<span class="val" style="width:76px;text-align:right">' + DS.fmtNum(p.MemMb, 1) + ' MB</span>' +
+        '</div>';
+    });
+    document.getElementById('memTop').innerHTML = html || '<div class="empty">暂无数据</div>';
+  });
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,18 @@
+﻿
+/* 中栏自适应：存储/进程区自动占满剩余高度，底部两块固定 */
+.col-center {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  min-height: 0;
+  height: 100%;
+}
+.col-center > div:nth-child(3) {
+  flex: 1 1 auto;
+  min-height: 0;
+}
+
+/* 底部两块内容少时不要空撑 */
+#ioList, #tempList { max-height: 100%; overflow-y: auto; }
+#ioList::-webkit-scrollbar, #tempList::-webkit-scrollbar { width: 4px; }
+#ioList::-webkit-scrollbar-thumb, #tempList::-webkit-scrollbar-thumb { background: var(--line3); border-radius: 2px; }

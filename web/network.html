@@ -1,0 +1,166 @@
+﻿<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AutoDiag · 网络</title>
+<link rel="stylesheet" href="assets/common.css">
+</head>
+<body>
+<div class="topbar">
+  <div class="brand"><span class="dot"></span>AutoDiag<span class="sub">管理大屏</span></div>
+  <nav class="nav">
+    <a href="/cc.html">指挥中心</a>
+    <a href="/cpu.html">处理器</a>
+    <a href="/memory.html">内存</a>
+    <a href="/disk.html">存储</a>
+    <a href="/network.html">网络</a>
+    <a href="/gpu.html">图形</a>
+    <a href="/process.html">进程</a>
+    <a href="/logs.html">日志</a>
+    <a href="/report/index.html">报告全文</a>
+    <a href="/tools.html">工具</a>
+  </nav>
+  <div class="topright">
+    <span id="hostName" class="hint"></span>
+    <span id="clock"></span>
+    <span id="liveTag" class="live-tag"><i></i>连接中</span>
+  </div>
+</div>
+
+<div class="page">
+  <div class="grid g4" style="margin-bottom:14px">
+    <div class="card">
+      <div class="metric">
+        <div class="label">下载</div>
+        <div class="value v-green" id="mDown">--</div>
+        <div class="foot">接收速率</div>
+      </div>
+    </div>
+    <div class="card">
+      <div class="metric">
+        <div class="label">上传</div>
+        <div class="value v-blue" id="mUp">--</div>
+        <div class="foot">发送速率</div>
+      </div>
+    </div>
+    <div class="card">
+      <div class="metric">
+        <div class="label">延迟</div>
+        <div class="value v-cyan" id="mLat">--<small>ms</small></div>
+        <div class="foot" id="fLat">目标 —</div>
+      </div>
+    </div>
+    <div class="card">
+      <div class="metric">
+        <div class="label">丢包率</div>
+        <div class="value v-orange" id="mLoss">--<small>%</small></div>
+        <div class="foot" id="fLoss">—</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="card" style="margin-bottom:14px">
+    <h3>吞吐曲线 <span class="right">KB/s</span></h3>
+    <canvas class="chart tall" id="chartNet"></canvas>
+    <div style="display:flex;gap:20px;margin-top:8px">
+      <span class="hint"><span style="display:inline-block;width:10px;height:3px;background:#34d399;vertical-align:middle"></span> 下载</span>
+      <span class="hint"><span style="display:inline-block;width:10px;height:3px;background:#3b82f6;vertical-align:middle"></span> 上传</span>
+    </div>
+  </div>
+
+  <div class="grid g2">
+    <div class="card">
+      <h3>连接概况</h3>
+      <div class="kv"><span class="k">默认网关</span><span class="v" id="nGw">—</span></div>
+      <div class="kv"><span class="k">活动网卡</span><span class="v" id="nAdapt">—</span></div>
+      <div class="kv"><span class="k">已建立连接</span><span class="v" id="nEst">—</span></div>
+      <div class="kv"><span class="k">监听端口</span><span class="v" id="nListen">—</span></div>
+      <div class="kv"><span class="k">探测目标</span><span class="v" id="nTarget">—</span></div>
+      <div class="kv"><span class="k">链路状态</span><span class="v" id="nHealth">—</span></div>
+    </div>
+
+    <div class="card">
+      <h3>各网卡累计流量</h3>
+      <div id="ifList" class="list"></div>
+    </div>
+  </div>
+
+  <div class="card" style="margin-top:14px">
+    <h3>说明</h3>
+    <div class="note">
+      · 吞吐量 = 两次采样的字节差 / 时间差，每 2 秒更新<br>
+      · 延迟与丢包每 20 秒测 4 个包，优先测网关，没网关就测 223.5.5.5<br>
+      · 想要完整的节点/网站/端口检测，去「体检报告」跑一次全量体检
+    </div>
+  </div>
+</div>
+
+<script src="assets/common.js"></script>
+<script>
+(function () {
+  DS.onUpdate(s => {
+    document.getElementById('hostName').textContent = s.host || '';
+    const n = s.net || {};
+    const ns = s.netStatus || {};
+
+    document.getElementById('mDown').textContent = DS.fmtRate(n.DownKBps);
+    document.getElementById('mUp').textContent = DS.fmtRate(n.UpKBps);
+
+    const lat = ns.LatencyMs;
+    const latEl = document.getElementById('mLat');
+    if (lat === null || lat === undefined) {
+      latEl.innerHTML = '--<small>ms</small>';
+      latEl.className = 'value';
+    } else {
+      latEl.innerHTML = lat + '<small>ms</small>';
+      latEl.className = 'value ' + (lat > 200 ? 'v-red' : lat > 100 ? 'v-orange' : lat > 50 ? 'v-yellow' : 'v-green');
+    }
+    document.getElementById('fLat').textContent = '目标 ' + (ns.PingTarget || '—');
+
+    const loss = ns.LossPct;
+    const lossEl = document.getElementById('mLoss');
+    if (loss === null || loss === undefined) {
+      lossEl.innerHTML = '--<small>%</small>';
+      lossEl.className = 'value';
+    } else {
+      lossEl.innerHTML = loss + '<small>%</small>';
+      lossEl.className = 'value ' + (loss > 20 ? 'v-red' : loss > 5 ? 'v-orange' : loss > 0 ? 'v-yellow' : 'v-green');
+    }
+    document.getElementById('fLoss').textContent = loss === 0 ? '链路稳定' : loss > 0 ? '有丢包' : '—';
+
+    document.getElementById('nGw').textContent = ns.Gateway || '无';
+    document.getElementById('nAdapt').textContent = (ns.ActiveAdapters || 0) + ' 个';
+    document.getElementById('nEst').textContent = (ns.TcpEstablished || 0) + ' 条';
+    document.getElementById('nListen').textContent = (ns.ListenPorts || 0) + ' 个';
+    document.getElementById('nTarget').textContent = ns.PingTarget || '—';
+
+    const health = document.getElementById('nHealth');
+    if (loss > 20) { health.textContent = '链路异常'; health.style.color = 'var(--red)'; }
+    else if (loss > 0) { health.textContent = '轻微丢包'; health.style.color = 'var(--orange)'; }
+    else if (lat !== null && lat !== undefined && lat > 150) { health.textContent = '延迟偏高'; health.style.color = 'var(--yellow)'; }
+    else if (lat !== null) { health.textContent = '良好'; health.style.color = 'var(--green)'; }
+    else { health.textContent = '未测得'; health.style.color = 'var(--dim)'; }
+
+    // 网卡列表
+    const ifs = n.Interfaces || [];
+    let html = '';
+    ifs.forEach(f => {
+      html += '<div class="row">' +
+        '<span class="name" title="' + DS.esc(f.Status) + '">' + DS.esc(f.Name) + '</span>' +
+        '<span class="val">↓ ' + DS.fmtNum(f.RecvMBps, 1) + ' MB</span>' +
+        '<span class="val">↑ ' + DS.fmtNum(f.SendMBps, 1) + ' MB</span>' +
+        '</div>';
+    });
+    document.getElementById('ifList').innerHTML = html || '<div class="empty">无网卡数据</div>';
+
+    const h = s.history || {};
+    DS.drawLine(document.getElementById('chartNet'), [
+      { data: (h.netD || []).map(Number), color: 'green' },
+      { data: (h.netU || []).map(Number), color: 'blue' }
+    ], {});
+  });
+})();
+</script>
+</body>
+</html>
